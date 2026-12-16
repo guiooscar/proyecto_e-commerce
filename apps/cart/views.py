@@ -1,7 +1,9 @@
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .models import Cart
 from .serializers import (
     AddCartItemInputSerializer,
     CartSerializer,
@@ -17,10 +19,17 @@ from .services import (
     update_cart_item,
 )
 
+CART_ID_HEADER = OpenApiParameter(
+    name="X-Cart-ID",
+    type=OpenApiTypes.UUID,
+    location=OpenApiParameter.HEADER,
+    required=False,
+    description="Identificador UUID del carrito anónimo.",
+)
+
 
 def _cart_response(cart, status_code=status.HTTP_200_OK):
-    # Reload with related variant/product to avoid N+1 queries during serialization
-    cart.refresh_from_db()
+    cart = Cart.objects.prefetch_related("items__variant__product").get(pk=cart.pk)
     response = Response(CartSerializer(cart).data, status=status_code)
     response["X-Cart-ID"] = str(cart.id)
     return response
@@ -28,13 +37,16 @@ def _cart_response(cart, status_code=status.HTTP_200_OK):
 
 class CartDetailView(APIView):
     permission_classes = (permissions.AllowAny,)
+    serializer_class = CartSerializer
 
+    @extend_schema(parameters=[CART_ID_HEADER], responses={200: CartSerializer})
     def get(self, request):
         cart = get_or_create_cart(
             user=request.user, cart_id=request.headers.get("X-Cart-ID")
         )
         return _cart_response(cart)
 
+    @extend_schema(parameters=[CART_ID_HEADER], responses={200: CartSerializer})
     def delete(self, request):
         cart = get_or_create_cart(
             user=request.user, cart_id=request.headers.get("X-Cart-ID")
@@ -45,7 +57,13 @@ class CartDetailView(APIView):
 
 class CartItemCreateView(APIView):
     permission_classes = (permissions.AllowAny,)
+    serializer_class = AddCartItemInputSerializer
 
+    @extend_schema(
+        parameters=[CART_ID_HEADER],
+        request=AddCartItemInputSerializer,
+        responses={201: CartSerializer},
+    )
     def post(self, request):
         serializer = AddCartItemInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -69,7 +87,13 @@ class CartItemCreateView(APIView):
 
 class CartItemDetailView(APIView):
     permission_classes = (permissions.AllowAny,)
+    serializer_class = UpdateCartItemInputSerializer
 
+    @extend_schema(
+        parameters=[CART_ID_HEADER],
+        request=UpdateCartItemInputSerializer,
+        responses={200: CartSerializer},
+    )
     def patch(self, request, item_id):
         serializer = UpdateCartItemInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -88,6 +112,11 @@ class CartItemDetailView(APIView):
 
         return _cart_response(cart)
 
+    @extend_schema(
+        parameters=[CART_ID_HEADER],
+        request=None,
+        responses={200: CartSerializer},
+    )
     def delete(self, request, item_id):
         cart = get_or_create_cart(
             user=request.user, cart_id=request.headers.get("X-Cart-ID")
