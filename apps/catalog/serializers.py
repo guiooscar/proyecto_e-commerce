@@ -1,6 +1,11 @@
+import re
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from .models import Category, Product, ProductImage, ProductVariant
+
+HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -9,12 +14,26 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "parent", "is_active")
         read_only_fields = ("id",)
 
+    def validate_parent(self, value):
+        if value and self.instance and value.pk == self.instance.pk:
+            raise serializers.ValidationError("Una categoría no puede ser su propia categoría padre.")
+        return value
+
 
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductImage
-        fields = ("id", "image_url", "variant", "is_primary", "order")
+        fields = ("id", "product", "variant", "image_url", "is_primary", "order")
         read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        variant = attrs.get("variant", getattr(self.instance, "variant", None))
+        if variant and product and variant.product_id != product.id:
+            raise serializers.ValidationError(
+                {"variant": "La variante seleccionada no pertenece al producto indicado."}
+            )
+        return attrs
 
 
 class ProductVariantSerializer(serializers.ModelSerializer):
@@ -32,6 +51,52 @@ class ProductVariantSerializer(serializers.ModelSerializer):
             "is_active",
         )
         read_only_fields = ("id",)
+
+    def validate_sku(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("El SKU no puede estar vacío.")
+        return value
+
+    def validate_color(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("El color no puede estar vacío.")
+        return value
+
+    def validate_color_hex(self, value):
+        if value and not HEX_COLOR_RE.match(value):
+            raise serializers.ValidationError(
+                "El código hex debe tener el formato #RRGGBB (ej. #1A2B3C)."
+            )
+        return value
+
+    def validate_price(self, value):
+        if value <= Decimal("0.00"):
+            raise serializers.ValidationError("El precio debe ser mayor a 0.")
+        return value
+
+    def validate_stock(self, value):
+        if value < 0:
+            raise serializers.ValidationError("El stock no puede ser negativo.")
+        return value
+
+    def validate(self, attrs):
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        size = attrs.get("size", getattr(self.instance, "size", None))
+        color = attrs.get("color", getattr(self.instance, "color", None))
+
+        if product and size and color:
+            qs = ProductVariant.objects.filter(
+                product=product, size=size, color__iexact=color
+            )
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    "Ya existe una variante con esta combinación de producto, talla y color."
+                )
+        return attrs
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -55,3 +120,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = ("id", "created_at")
+
+    def validate_base_price(self, value):
+        if value <= Decimal("0.00"):
+            raise serializers.ValidationError("El precio base debe ser mayor a 0.")
+        return value

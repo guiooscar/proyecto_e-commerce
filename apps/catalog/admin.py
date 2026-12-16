@@ -35,3 +35,10 @@ class ProductVariantAdmin(admin.ModelAdmin):
     list_display = ("sku", "product", "size", "color", "price", "stock", "is_active")
     list_filter = ("size", "color", "is_active")
     search_fields = ("sku", "product__name", "color")
+
+
+@admin.register(ProductImage)
+class ProductImageAdmin(admin.ModelAdmin):
+    list_display = ("product", "variant", "is_primary", "order")
+    list_filter = ("is_primary",)
+    search_fields = ("product__name", "variant__sku")

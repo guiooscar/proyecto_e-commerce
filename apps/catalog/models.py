@@ -130,5 +130,12 @@ class ProductImage(models.Model):
         verbose_name_plural = "imágenes de producto"
         ordering = ("order", "-is_primary")
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_primary:
+            ProductImage.objects.filter(product=self.product, is_primary=True).exclude(
+                pk=self.pk
+            ).update(is_primary=False)
+
     def __str__(self):
         return f"Imagen de {self.product.name}"
