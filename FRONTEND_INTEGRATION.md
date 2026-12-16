@@ -250,3 +250,10 @@ Convierte el carrito del usuario en orden, descuenta inventario y vacía el carr
 | `403 Forbidden` | Usuario autenticado sin rol/permiso para esa acción (ej. `Customer` intentando editar catálogo o acceder a `/api/orders/admin/`) | `{"detail": "..."}` |
 | `404 Not Found` | Recurso inexistente o perteneciente a otro usuario | `{"detail": "..."}` |
 | `429 Too Many Requests` | Límite de solicitudes excedido (throttle `auth`/`anon`/`user`) | `{"detail": "Request was throttled..."}` |
+
+---
+
+## 8. Mejoras de Seguridad Pendientes para Producción
+
+1. **Refresh token en cookies `HttpOnly`**: Actualmente el `access` token vive en memoria y el `refresh` token en `sessionStorage` (accesible vía JS ante XSS). Para producción se recomienda migrar el `refresh` token a cookies `HttpOnly`, `Secure` y `SameSite` con protección CSRF en Django.
+2. **Revocación de refresh tokens en logout**: El backend aún no habilita `rest_framework_simplejwt.token_blacklist` ni endpoint `/api/auth/logout/`, por lo que al cerrar sesión el `refresh` token solo se elimina del navegador y sigue siendo válido hasta expirar si fue comprometido.

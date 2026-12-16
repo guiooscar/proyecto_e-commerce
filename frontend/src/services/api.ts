@@ -1,24 +1,55 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import type { ApiError } from "../types/api.types";
+import type { RefreshTokenResponse } from "../types/auth.types";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
+const REFRESH_STORAGE_KEY = "atelier_refresh_token";
 
-type TokenProvider = () => string | null;
-type UnauthorizedHandler = () => void;
+// Access token almacenado exclusivamente en memoria (no en localStorage).
+let inMemoryAccessToken: string | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
-let authTokenProvider: TokenProvider | null = null;
-let unauthorizedHandler: UnauthorizedHandler | null = null;
-
-/**
- * Permite registrar un proveedor de token JWT en memoria en fases posteriores
- * sin acoplar el cliente HTTP a un almacenamiento definitivo todavía.
- */
-export function setAuthTokenProvider(provider: TokenProvider | null): void {
-  authTokenProvider = provider;
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+  skipAuthRefresh?: boolean;
 }
 
-export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
-  unauthorizedHandler = handler;
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getRefreshToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(REFRESH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setRefreshToken(token: string | null): void {
+  try {
+    if (token) {
+      window.sessionStorage.setItem(REFRESH_STORAGE_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(REFRESH_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar si sessionStorage no está disponible
+  }
+}
+
+export function clearAuthTokens(): void {
+  inMemoryAccessToken = null;
+  setRefreshToken(null);
+}
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler;
 }
 
 export const apiClient = axios.create({
@@ -30,10 +61,47 @@ export const apiClient = axios.create({
   },
 });
 
+export async function refreshAccessToken(): Promise<string | null> {
+  const refresh = getRefreshToken();
+  if (!refresh) {
+    return null;
+  }
+
+  // Cola única: evita múltiples llamadas simultáneas a /auth/refresh/
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post<RefreshTokenResponse>(
+        `${API_BASE_URL}/auth/refresh/`,
+        { refresh },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          timeout: 15000,
+        },
+      )
+      .then((res) => {
+        const nextAccess = res.data.access;
+        setAccessToken(nextAccess);
+        return nextAccess;
+      })
+      .catch(() => {
+        clearAuthTokens();
+        sessionExpiredHandler?.();
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = authTokenProvider?.();
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (inMemoryAccessToken && config.headers && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
   return config;
 });
@@ -41,10 +109,6 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 function normalizeApiError(error: AxiosError): ApiError {
   const status = error.response?.status ?? 0;
   const data = error.response?.data;
-
-  if (status === 401) {
-    unauthorizedHandler?.();
-  }
 
   if (data && typeof data === "object") {
     const record = data as Record<string, unknown>;
@@ -54,9 +118,9 @@ function normalizeApiError(error: AxiosError): ApiError {
     const firstKey = Object.keys(record)[0];
     const firstVal = firstKey ? record[firstKey] : null;
     if (Array.isArray(firstVal) && typeof firstVal[0] === "string") {
-      return { status, message: `${firstKey}: ${firstVal[0]}`, details: record };
+      return { status, message: firstVal[0], details: record };
     }
-    return { status, message: "Error en la solicitud al servidor.", details: record };
+    return { status, message: "No se pudo completar la solicitud.", details: record };
   }
 
   if (error.code === "ECONNABORTED") {
@@ -67,12 +131,39 @@ function normalizeApiError(error: AxiosError): ApiError {
     status,
     message:
       status === 0 || status >= 500
-        ? "No fue posible conectar con la tienda en este momento. Intenta nuevamente en unos segundos."
+        ? "No fue posible conectar con la tienda en este momento. Intenta nuevamente."
         : "No se pudo completar la solicitud.",
   };
 }
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => Promise.reject(normalizeApiError(error)),
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
+    const status = error.response?.status ?? 0;
+
+    const isAuthEndpoint =
+      originalRequest?.url?.includes("/auth/login/") ||
+      originalRequest?.url?.includes("/auth/register/") ||
+      originalRequest?.url?.includes("/auth/refresh/");
+
+    // Renovar únicamente ante 401 (nunca ante 403), una sola vez, evitando bucles
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.skipAuthRefresh &&
+      !isAuthEndpoint &&
+      getRefreshToken()
+    ) {
+      originalRequest._retry = true;
+      const newAccess = await refreshAccessToken();
+      if (newAccess) {
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        return apiClient(originalRequest);
+      }
+    }
+
+    return Promise.reject(normalizeApiError(error));
+  },
 );

@@ -29,7 +29,10 @@ CART_ID_HEADER = OpenApiParameter(
 
 
 def _cart_response(cart, status_code=status.HTTP_200_OK):
-    cart = Cart.objects.prefetch_related("items__variant__product").get(pk=cart.pk)
+    cart = Cart.objects.prefetch_related(
+        "items__variant__product__images",
+        "items__variant__images",
+    ).get(pk=cart.pk)
     response = Response(CartSerializer(cart).data, status=status_code)
     response["X-Cart-ID"] = str(cart.id)
     return response

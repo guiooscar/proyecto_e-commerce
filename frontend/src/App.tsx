@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthContext";
+import { CartProvider } from "./contexts/CartContext";
 import { AppRouter } from "./routes/AppRouter";
 
 const queryClient = new QueryClient({
@@ -15,7 +17,11 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AppRouter />
+        <AuthProvider>
+          <CartProvider>
+            <AppRouter />
+          </CartProvider>
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );

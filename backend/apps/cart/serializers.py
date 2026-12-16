@@ -8,9 +8,11 @@ from .models import Cart, CartItem
 class CartItemSerializer(serializers.ModelSerializer):
     variant_id = serializers.UUIDField(source="variant.id", read_only=True)
     product_name = serializers.CharField(source="variant.product.name", read_only=True)
+    product_slug = serializers.CharField(source="variant.product.slug", read_only=True)
     sku = serializers.CharField(source="variant.sku", read_only=True)
     size = serializers.CharField(source="variant.size", read_only=True)
     color = serializers.CharField(source="variant.color", read_only=True)
+    image_url = serializers.SerializerMethodField()
     unit_price = serializers.DecimalField(
         source="variant.price", max_digits=10, decimal_places=2, read_only=True
     )
@@ -22,13 +24,27 @@ class CartItemSerializer(serializers.ModelSerializer):
             "id",
             "variant_id",
             "product_name",
+            "product_slug",
             "sku",
             "size",
             "color",
+            "image_url",
             "unit_price",
             "quantity",
             "subtotal",
         )
+
+    def get_image_url(self, obj) -> str | None:
+        variant_images = list(obj.variant.images.all())
+        if variant_images:
+            primary = next((img for img in variant_images if img.is_primary), variant_images[0])
+            return primary.image_url
+
+        product_images = list(obj.variant.product.images.all())
+        if product_images:
+            primary = next((img for img in product_images if img.is_primary), product_images[0])
+            return primary.image_url
+        return None
 
 
 class CartSerializer(serializers.ModelSerializer):

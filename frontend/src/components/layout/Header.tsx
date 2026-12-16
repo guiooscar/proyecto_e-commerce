@@ -1,35 +1,35 @@
-import { Menu, User, X } from "lucide-react";
+import { LogOut, Menu, Search, User, X } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { CartBadgeLink } from "../cart/CartBadgeLink";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
+import { CartBadge } from "../cart/CartBadge";
 
-interface HeaderProps {
-  canAccessAdmin?: boolean;
-  cartItemCount?: number;
-}
-
-const PUBLIC_NAV_ITEMS = [
-  { to: "/", label: "Inicio", end: true },
-  { to: "/catalog", label: "Catálogo", end: false },
-  { to: "/account", label: "Cuenta", end: false },
-];
-
-export function Header({ canAccessAdmin = false, cartItemCount = 0 }: HeaderProps) {
+export function Header() {
+  const { isAuthenticated, isAdmin, isLoading, logout } = useAuth();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems = canAccessAdmin
-    ? [...PUBLIC_NAV_ITEMS, { to: "/admin", label: "Admin", end: false }]
-    : PUBLIC_NAV_ITEMS;
+  const navItems = [
+    { to: "/", label: "Inicio", end: true },
+    { to: "/catalog", label: "Catálogo", end: false },
+    ...(!isLoading && isAuthenticated ? [{ to: "/account", label: "Mi cuenta", end: false }] : []),
+    ...(!isLoading && isAdmin ? [{ to: "/admin", label: "Admin", end: false }] : []),
+  ];
+
+  const handleLogout = () => {
+    setMobileOpen(false);
+    navigate("/", { replace: true });
+    queueMicrotask(logout);
+  };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E8E8E8] bg-[#FFFFFF]/95 backdrop-blur-xs">
-      <div className="atelier-container flex h-16 items-center justify-between sm:h-20">
-        {/* Navegación izquierda (desktop) + botón móvil */}
-        <div className="flex items-center gap-6">
+    <header className="sticky top-0 z-40 border-b border-atelier-border bg-atelier-white/95 backdrop-blur-xs">
+      <div className="atelier-container flex h-16 items-center justify-between gap-2 sm:h-20">
+        <div className="flex items-center gap-3 sm:gap-6">
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center text-[#111111] transition-colors hover:bg-[#F5F5F3] md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center text-atelier-black transition-colors hover:bg-atelier-surface md:hidden"
             aria-label={mobileOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
             aria-expanded={mobileOpen}
           >
@@ -38,7 +38,7 @@ export function Header({ canAccessAdmin = false, cartItemCount = 0 }: HeaderProp
 
           <Link
             to="/"
-            className="text-lg font-semibold tracking-[0.3em] text-[#111111] uppercase sm:text-xl"
+            className="text-base font-semibold tracking-[0.3em] text-atelier-black uppercase sm:text-xl"
           >
             ATELIER
           </Link>
@@ -55,8 +55,8 @@ export function Header({ canAccessAdmin = false, cartItemCount = 0 }: HeaderProp
                 className={({ isActive }) =>
                   `text-xs font-medium tracking-[0.16em] uppercase transition-colors ${
                     isActive
-                      ? "text-[#111111] underline decoration-[#111111] underline-offset-8"
-                      : "text-[#777777] hover:text-[#111111]"
+                      ? "text-atelier-black underline decoration-atelier-black underline-offset-8"
+                      : "text-atelier-muted hover:text-atelier-black"
                   }`
                 }
               >
@@ -66,24 +66,53 @@ export function Header({ canAccessAdmin = false, cartItemCount = 0 }: HeaderProp
           </nav>
         </div>
 
-        {/* Acciones derecha */}
-        <div className="flex items-center gap-5 sm:gap-7">
+        <div className="flex items-center gap-2 sm:gap-5">
           <Link
-            to="/login"
-            className="hidden items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-[#333333] uppercase transition-colors hover:text-[#111111] sm:inline-flex"
+            to="/catalog"
+            aria-label="Buscar en el catálogo"
+            className="inline-flex h-11 w-11 items-center justify-center text-atelier-charcoal transition-colors hover:bg-atelier-surface hover:text-atelier-black"
           >
-            <User className="h-4 w-4 stroke-[1.75]" />
-            <span>Ingresar</span>
+            <Search className="h-4 w-4 stroke-[1.75]" />
           </Link>
-          <CartBadgeLink itemCount={cartItemCount} />
+
+          {!isLoading &&
+            (isAuthenticated ? (
+              <>
+                <Link
+                  to="/account"
+                  aria-label="Mi cuenta"
+                  className="inline-flex h-11 w-11 items-center justify-center text-atelier-charcoal transition-colors hover:bg-atelier-surface hover:text-atelier-black sm:hidden"
+                >
+                  <User className="h-4 w-4 stroke-[1.75]" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="hidden items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-atelier-charcoal uppercase transition-colors hover:text-atelier-black sm:inline-flex"
+                >
+                  <LogOut className="h-4 w-4 stroke-[1.75]" />
+                  <span>Cerrar sesión</span>
+                </button>
+              </>
+            ) : (
+              <Link
+                to="/login"
+                aria-label="Iniciar sesión"
+                className="inline-flex h-11 items-center gap-1.5 px-2 text-xs font-medium tracking-[0.14em] text-atelier-charcoal uppercase transition-colors hover:text-atelier-black"
+              >
+                <User className="h-4 w-4 stroke-[1.75]" />
+                <span className="hidden sm:inline">Ingresar</span>
+              </Link>
+            ))}
+
+          <CartBadge />
         </div>
       </div>
 
-      {/* Menú móvil desplegable */}
       {mobileOpen && (
-        <div className="border-t border-[#E8E8E8] bg-[#FFFFFF] md:hidden">
+        <div className="border-t border-atelier-border bg-atelier-white md:hidden">
           <nav
-            className="atelier-container flex flex-col divide-y divide-[#E8E8E8] py-2"
+            className="atelier-container flex flex-col divide-y divide-atelier-border py-2"
             aria-label="Navegación móvil"
           >
             {navItems.map((item) => (
@@ -94,21 +123,34 @@ export function Header({ canAccessAdmin = false, cartItemCount = 0 }: HeaderProp
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   `py-4 text-xs font-medium tracking-[0.18em] uppercase ${
-                    isActive ? "text-[#111111]" : "text-[#777777]"
+                    isActive ? "text-atelier-black" : "text-atelier-muted"
                   }`
                 }
               >
                 {item.label}
               </NavLink>
             ))}
-            <Link
-              to="/login"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2 py-4 text-xs font-medium tracking-[0.18em] text-[#333333] uppercase"
-            >
-              <User className="h-4 w-4 stroke-[1.75]" />
-              Ingresar
-            </Link>
+
+            {!isLoading &&
+              (isAuthenticated ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 py-4 text-left text-xs font-medium tracking-[0.18em] text-atelier-error-text uppercase"
+                >
+                  <LogOut className="h-4 w-4 stroke-[1.75]" />
+                  Cerrar sesión
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 py-4 text-xs font-medium tracking-[0.18em] text-atelier-charcoal uppercase"
+                >
+                  <User className="h-4 w-4 stroke-[1.75]" />
+                  Ingresar
+                </Link>
+              ))}
           </nav>
         </div>
       )}

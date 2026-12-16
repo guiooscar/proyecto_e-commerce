@@ -1,4 +1,5 @@
-import { Search, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   EmptyState,
@@ -10,24 +11,84 @@ import { useCategories, useProducts } from "../../hooks/useCatalog";
 import type { ApiError } from "../../types/api.types";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "UNICA"] as const;
+const PAGE_SIZE = 20;
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const category = searchParams.get("category") ?? "";
   const size = searchParams.get("size") ?? "";
-  const color = searchParams.get("color") ?? "";
-  const search = searchParams.get("search") ?? "";
+  const colorParam = searchParams.get("color") ?? "";
+  const searchParam = searchParams.get("search") ?? "";
+  const minPriceParam = searchParams.get("min_price") ?? "";
+  const maxPriceParam = searchParams.get("max_price") ?? "";
   const ordering = searchParams.get("ordering") ?? "-created_at";
   const inStock = searchParams.get("in_stock") === "true";
   const page = Number(searchParams.get("page") ?? "1") || 1;
+
+  // Estados locales con debounce (350ms) para evitar peticiones por cada tecla
+  const [searchInput, setSearchInput] = useState(searchParam);
+  const [colorInput, setColorInput] = useState(colorParam);
+  const [minPriceInput, setMinPriceInput] = useState(minPriceParam);
+  const [maxPriceInput, setMaxPriceInput] = useState(maxPriceParam);
+
+  useEffect(() => {
+    setSearchInput(searchParam);
+  }, [searchParam]);
+
+  useEffect(() => {
+    setColorInput(colorParam);
+  }, [colorParam]);
+
+  useEffect(() => {
+    setMinPriceInput(minPriceParam);
+  }, [minPriceParam]);
+
+  useEffect(() => {
+    setMaxPriceInput(maxPriceParam);
+  }, [maxPriceParam]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      let changed = false;
+
+      const syncField = (key: string, val: string) => {
+        const current = next.get(key) ?? "";
+        const trimmed = val.trim();
+        if (current !== trimmed) {
+          if (trimmed) {
+            next.set(key, trimmed);
+          } else {
+            next.delete(key);
+          }
+          changed = true;
+        }
+      };
+
+      syncField("search", searchInput);
+      syncField("color", colorInput);
+      syncField("min_price", minPriceInput);
+      syncField("max_price", maxPriceInput);
+
+      if (changed) {
+        next.delete("page");
+        setSearchParams(next, { replace: true });
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput, colorInput, minPriceInput, maxPriceInput, searchParams, setSearchParams]);
 
   const categoriesQuery = useCategories();
   const productsQuery = useProducts({
     category: category || undefined,
     size: size || undefined,
-    color: color || undefined,
-    search: search || undefined,
+    color: colorParam || undefined,
+    min_price: minPriceParam || undefined,
+    max_price: maxPriceParam || undefined,
+    search: searchParam || undefined,
     ordering: ordering || undefined,
     in_stock: inStock ? true : undefined,
     page,
@@ -47,48 +108,62 @@ export function CatalogPage() {
   };
 
   const clearFilters = () => {
+    setSearchInput("");
+    setColorInput("");
+    setMinPriceInput("");
+    setMaxPriceInput("");
     setSearchParams({});
   };
 
   const categories = categoriesQuery.data?.results ?? [];
   const products = productsQuery.data?.results ?? [];
-  const hasActiveFilters = Boolean(category || size || color || search || inStock);
+  const totalCount = productsQuery.data?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const activeFilterCount = [
+    category,
+    size,
+    colorParam,
+    minPriceParam,
+    maxPriceParam,
+    searchParam,
+    inStock ? "true" : "",
+  ].filter(Boolean).length;
 
   return (
-    <div className="atelier-container py-12 sm:py-16">
-      {/* Encabezado de sección */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#E8E8E8] pb-8 sm:flex-row sm:items-end">
+    <div className="atelier-container py-10 sm:py-16">
+      {/* Encabezado */}
+      <div className="flex flex-col justify-between gap-4 border-b border-atelier-border pb-6 sm:flex-row sm:items-end">
         <div>
           <p className="atelier-eyebrow">Colección ATELIER</p>
-          <h1 className="mt-2 text-3xl font-light tracking-tight text-[#111111] sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-light tracking-tight text-atelier-black sm:text-4xl">
             Catálogo
           </h1>
-          <p className="mt-2 text-sm text-[#777777]">
-            Prendas disponibles en tiempo real con tallas, colores y existencias actualizadas.
+          <p className="mt-2 text-sm text-atelier-muted">
+            Explora nuestras prendas con tallas, colores y existencias en tiempo real.
           </p>
         </div>
         {productsQuery.data && (
-          <p className="text-xs tracking-[0.14em] text-[#777777] uppercase tabular-nums">
-            {productsQuery.data.count}{" "}
-            {productsQuery.data.count === 1 ? "prenda" : "prendas"}
+          <p className="text-xs tracking-[0.14em] text-atelier-muted uppercase tabular-nums">
+            {totalCount} {totalCount === 1 ? "prenda" : "prendas"}
           </p>
         )}
       </div>
 
-      {/* Pills rápidas de categorías reales */}
+      {/* Pills de categorías (scroll horizontal en móvil) */}
       {categories.length > 0 && (
         <div
-          className="mt-6 flex flex-wrap items-center gap-2"
+          className="mt-6 flex items-center gap-2 overflow-x-auto pb-2"
           role="group"
           aria-label="Filtrar por categoría"
         >
           <button
             type="button"
             onClick={() => updateParam("category", "")}
-            className={`border px-4 py-2 text-xs tracking-[0.14em] uppercase transition-colors ${
+            className={`min-h-10 shrink-0 border px-4 py-2 text-xs tracking-[0.14em] uppercase transition-colors ${
               !category
-                ? "border-[#111111] bg-[#111111] text-[#FFFFFF]"
-                : "border-[#E8E8E8] bg-[#FFFFFF] text-[#333333] hover:border-[#111111]"
+                ? "border-atelier-black bg-atelier-black text-atelier-white"
+                : "border-atelier-border bg-atelier-white text-atelier-charcoal hover:border-atelier-black"
             }`}
           >
             Todas
@@ -98,10 +173,10 @@ export function CatalogPage() {
               key={cat.id}
               type="button"
               onClick={() => updateParam("category", cat.slug)}
-              className={`border px-4 py-2 text-xs tracking-[0.14em] uppercase transition-colors ${
+              className={`min-h-10 shrink-0 border px-4 py-2 text-xs tracking-[0.14em] uppercase transition-colors ${
                 category === cat.slug
-                  ? "border-[#111111] bg-[#111111] text-[#FFFFFF]"
-                  : "border-[#E8E8E8] bg-[#FFFFFF] text-[#333333] hover:border-[#111111]"
+                  ? "border-atelier-black bg-atelier-black text-atelier-white"
+                  : "border-atelier-border bg-atelier-white text-atelier-charcoal hover:border-atelier-black"
               }`}
             >
               {cat.name}
@@ -110,93 +185,158 @@ export function CatalogPage() {
         </div>
       )}
 
-      {/* Barra de búsqueda y filtros */}
-      <div className="mt-6 grid grid-cols-1 gap-3 border-y border-[#E8E8E8] py-5 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative sm:col-span-2 lg:col-span-4">
-          <label htmlFor="catalog-search" className="sr-only">
+      {/* Barra compacta superior en móvil (buscador + botón filtros) */}
+      <div className="mt-4 flex items-center gap-2 lg:hidden">
+        <div className="relative flex-1">
+          <label htmlFor="catalog-search-mobile" className="sr-only">
             Buscar productos
           </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#777777]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-atelier-muted" />
           <input
-            id="catalog-search"
+            id="catalog-search-mobile"
             type="search"
-            value={search}
-            onChange={(e) => updateParam("search", e.target.value)}
-            placeholder="Buscar por nombre, descripción o SKU"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Buscar prenda o SKU..."
             className="atelier-input pl-10"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((prev) => !prev)}
+          aria-expanded={mobileFiltersOpen}
+          className="atelier-btn-secondary shrink-0 px-4"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          <span>Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+        </button>
+      </div>
 
-        <div className="lg:col-span-2">
-          <label htmlFor="catalog-size" className="sr-only">
-            Filtrar por talla
-          </label>
-          <select
-            id="catalog-size"
-            value={size}
-            onChange={(e) => updateParam("size", e.target.value)}
-            className="atelier-input"
-          >
-            <option value="">Talla: Todas</option>
-            {SIZES.map((s) => (
-              <option key={s} value={s}>
-                Talla {s}
-              </option>
-            ))}
-          </select>
+      {/* Panel completo de filtros (siempre visible en desktop, colapsable en móvil) */}
+      <div
+        className={`mt-4 border-y border-atelier-border py-5 ${
+          mobileFiltersOpen ? "block" : "hidden lg:block"
+        }`}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative hidden lg:col-span-3 lg:block">
+            <label htmlFor="catalog-search" className="sr-only">
+              Buscar productos
+            </label>
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-atelier-muted" />
+            <input
+              id="catalog-search"
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Buscar nombre, descripción o SKU"
+              className="atelier-input pl-10"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <label htmlFor="catalog-size" className="sr-only">
+              Filtrar por talla
+            </label>
+            <select
+              id="catalog-size"
+              value={size}
+              onChange={(e) => updateParam("size", e.target.value)}
+              className="atelier-input"
+            >
+              <option value="">Talla: Todas</option>
+              {SIZES.map((s) => (
+                <option key={s} value={s}>
+                  Talla {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <label htmlFor="catalog-color" className="sr-only">
+              Filtrar por color
+            </label>
+            <input
+              id="catalog-color"
+              type="text"
+              value={colorInput}
+              onChange={(e) => setColorInput(e.target.value)}
+              placeholder="Color (ej. Negro)"
+              className="atelier-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 lg:col-span-3">
+            <div>
+              <label htmlFor="catalog-min-price" className="sr-only">
+                Precio mínimo
+              </label>
+              <input
+                id="catalog-min-price"
+                type="number"
+                min={0}
+                step={10000}
+                value={minPriceInput}
+                onChange={(e) => setMinPriceInput(e.target.value)}
+                placeholder="Precio mín."
+                className="atelier-input"
+              />
+            </div>
+            <div>
+              <label htmlFor="catalog-max-price" className="sr-only">
+                Precio máximo
+              </label>
+              <input
+                id="catalog-max-price"
+                type="number"
+                min={0}
+                step={10000}
+                value={maxPriceInput}
+                onChange={(e) => setMaxPriceInput(e.target.value)}
+                placeholder="Precio máx."
+                className="atelier-input"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <label htmlFor="catalog-ordering" className="sr-only">
+              Ordenar por
+            </label>
+            <select
+              id="catalog-ordering"
+              value={ordering}
+              onChange={(e) => updateParam("ordering", e.target.value)}
+              className="atelier-input"
+            >
+              <option value="-created_at">Más recientes</option>
+              <option value="base_price">Precio: menor a mayor</option>
+              <option value="-base_price">Precio: mayor a menor</option>
+              <option value="name">Nombre A–Z</option>
+            </select>
+          </div>
         </div>
 
-        <div className="lg:col-span-2">
-          <label htmlFor="catalog-color" className="sr-only">
-            Filtrar por color
-          </label>
-          <input
-            id="catalog-color"
-            type="text"
-            value={color}
-            onChange={(e) => updateParam("color", e.target.value)}
-            placeholder="Color (ej. Negro)"
-            className="atelier-input"
-          />
-        </div>
-
-        <div className="lg:col-span-2">
-          <label htmlFor="catalog-ordering" className="sr-only">
-            Ordenar por
-          </label>
-          <select
-            id="catalog-ordering"
-            value={ordering}
-            onChange={(e) => updateParam("ordering", e.target.value)}
-            className="atelier-input"
-          >
-            <option value="-created_at">Más recientes</option>
-            <option value="base_price">Precio: menor a mayor</option>
-            <option value="-base_price">Precio: mayor a menor</option>
-            <option value="name">Nombre A–Z</option>
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 lg:col-span-2 lg:justify-end">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#333333]">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs text-atelier-charcoal">
             <input
               type="checkbox"
               checked={inStock}
               onChange={(e) => updateParam("in_stock", e.target.checked ? "true" : "")}
-              className="h-4 w-4 accent-[#111111]"
+              className="h-4 w-4 accent-atelier-black"
             />
-            En stock
+            Mostrar solo prendas con existencias
           </label>
 
-          {hasActiveFilters && (
+          {activeFilterCount > 0 && (
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex items-center gap-1 text-xs text-[#777777] hover:text-[#111111]"
-              aria-label="Limpiar filtros"
+              className="atelier-btn-tertiary"
             >
               <X className="h-3.5 w-3.5" />
-              Limpiar
+              Limpiar filtros ({activeFilterCount})
             </button>
           )}
         </div>
@@ -212,14 +352,14 @@ export function CatalogPage() {
               (productsQuery.error as unknown as ApiError)?.message ??
               "No fue posible cargar el catálogo."
             }
-            onRetry={() => productsQuery.refetch()}
+            onRetry={() => void productsQuery.refetch()}
           />
         ) : products.length === 0 ? (
           <EmptyState
             title="No encontramos prendas con estos criterios"
             description={
-              hasActiveFilters
-                ? "Intenta limpiar o ajustar los filtros para ver más opciones."
+              activeFilterCount > 0
+                ? "Prueba ajustando o limpiando los filtros para descubrir más opciones."
                 : "Aún no hay productos activos registrados en la tienda."
             }
           />
@@ -227,10 +367,10 @@ export function CatalogPage() {
           <>
             <ProductGrid products={products} />
 
-            {(productsQuery.data?.previous || productsQuery.data?.next) && (
+            {totalPages > 1 && (
               <nav
                 aria-label="Paginación del catálogo"
-                className="mt-14 flex items-center justify-center gap-6 border-t border-[#E8E8E8] pt-8"
+                className="mt-14 flex items-center justify-center gap-6 border-t border-atelier-border pt-8"
               >
                 <button
                   type="button"
@@ -240,8 +380,8 @@ export function CatalogPage() {
                 >
                   Anterior
                 </button>
-                <span className="text-xs tracking-[0.16em] text-[#777777] uppercase tabular-nums">
-                  Página {page}
+                <span className="text-xs tracking-[0.16em] text-atelier-muted uppercase tabular-nums">
+                  Página {page} de {totalPages}
                 </span>
                 <button
                   type="button"

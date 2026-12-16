@@ -1,12 +1,29 @@
 @import "tailwindcss";
 
 @theme {
+  /* Marca y neutros */
   --color-atelier-black: #111111;
+  --color-atelier-charcoal: #2b2b2b;
+  --color-atelier-accent: #8c7a6b;
   --color-atelier-white: #ffffff;
   --color-atelier-surface: #f5f5f3;
-  --color-atelier-muted: #777777;
-  --color-atelier-charcoal: #333333;
+  --color-atelier-elevated: #faf9f7;
+  --color-atelier-muted: #595959;
   --color-atelier-border: #e8e8e8;
+
+  /* Estados semánticos sobrios (WCAG AA) */
+  --color-atelier-success-text: #166534;
+  --color-atelier-success-border: #bbf7d0;
+  --color-atelier-success-bg: #f0fdf4;
+
+  --color-atelier-warning-text: #92400e;
+  --color-atelier-warning-border: #fde68a;
+  --color-atelier-warning-bg: #fffbeb;
+
+  --color-atelier-error-text: #991b1b;
+  --color-atelier-error-border: #fecaca;
+  --color-atelier-error-bg: #fef2f2;
+
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -37,18 +54,30 @@
   }
 
   .atelier-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 bg-[#111111] px-6 py-3 text-xs font-medium tracking-[0.16em] text-[#FFFFFF] uppercase transition-colors duration-200 hover:bg-[#333333] disabled:cursor-not-allowed disabled:bg-[#777777]/40;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-atelier-black px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-white uppercase transition-colors duration-200 hover:border-atelier-charcoal hover:bg-atelier-charcoal disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 border border-[#111111] bg-transparent px-6 py-3 text-xs font-medium tracking-[0.16em] text-[#111111] uppercase transition-colors duration-200 hover:bg-[#111111] hover:text-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-transparent px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-black uppercase transition-colors duration-200 hover:bg-atelier-black hover:text-atelier-white disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .atelier-btn-tertiary {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 text-xs font-medium tracking-[0.14em] text-atelier-muted uppercase transition-colors hover:text-atelier-black hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .atelier-btn-danger {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 border border-atelier-error-border bg-transparent px-4 py-2 text-xs font-medium tracking-[0.14em] text-atelier-error-text uppercase transition-colors hover:border-atelier-error-text hover:bg-atelier-error-bg disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-input {
-    @apply w-full border border-[#E8E8E8] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#777777] transition-colors focus:border-[#111111] focus:outline-none;
+    @apply min-h-11 w-full border border-atelier-border bg-atelier-white px-3.5 py-2.5 text-sm text-atelier-black placeholder:text-atelier-muted transition-colors focus:border-atelier-black focus:outline-none disabled:bg-atelier-surface disabled:opacity-60;
+  }
+
+  .atelier-input-error {
+    @apply border-atelier-error-text bg-atelier-error-bg/30 focus:border-atelier-error-text;
   }
 
   .atelier-eyebrow {
-    @apply text-[11px] font-medium tracking-[0.22em] text-[#777777] uppercase;
+    @apply text-[11px] font-medium tracking-[0.22em] text-atelier-muted uppercase;
   }
 }
