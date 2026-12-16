@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.cart",
     "apps.orders",
+    "apps.payments",
 ]
 
 MIDDLEWARE = [
@@ -142,3 +143,16 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Payments configuration (credentials via environment variables)
+DEFAULT_CURRENCY = os.getenv("DEFAULT_CURRENCY", "COP")
+PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "wompi")
+
+WOMPI_PUBLIC_KEY = os.getenv("WOMPI_PUBLIC_KEY", "")
+WOMPI_PRIVATE_KEY = os.getenv("WOMPI_PRIVATE_KEY", "")
+WOMPI_INTEGRITY_SECRET = os.getenv("WOMPI_INTEGRITY_SECRET", "")
+WOMPI_EVENTS_SECRET = os.getenv("WOMPI_EVENTS_SECRET", "")
+WOMPI_BASE_URL = os.getenv("WOMPI_BASE_URL", "https://sandbox.wompi.co/v1")
+WOMPI_CHECKOUT_URL = os.getenv("WOMPI_CHECKOUT_URL", "https://checkout.wompi.co/p/")
+
+FAKE_PAYMENT_WEBHOOK_SECRET = os.getenv("FAKE_PAYMENT_WEBHOOK_SECRET", "")

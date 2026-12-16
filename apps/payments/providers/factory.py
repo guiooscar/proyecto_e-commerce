@@ -1,0 +1,23 @@
+from django.conf import settings
+
+from .base import PaymentProvider
+from .fake import FakePaymentProvider
+from .wompi import WompiProvider
+
+
+class UnsupportedProviderError(ValueError):
+    """Raised when an unknown payment provider is requested."""
+
+
+PROVIDERS: dict[str, type[PaymentProvider]] = {
+    WompiProvider.name: WompiProvider,
+    FakePaymentProvider.name: FakePaymentProvider,
+}
+
+
+def get_payment_provider(provider_name: str | None = None) -> PaymentProvider:
+    name = (provider_name or getattr(settings, "PAYMENT_PROVIDER", "wompi")).lower().strip()
+    provider_cls = PROVIDERS.get(name)
+    if not provider_cls:
+        raise UnsupportedProviderError(f"Proveedor de pagos no soportado: '{name}'.")
+    return provider_cls()

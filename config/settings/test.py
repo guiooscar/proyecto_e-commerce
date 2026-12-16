@@ -13,3 +13,10 @@ DATABASES = {
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
+
+# Isolated test secrets for payment providers
+WOMPI_PUBLIC_KEY = "pub_test_wompi_key"
+WOMPI_PRIVATE_KEY = "prv_test_wompi_key"
+WOMPI_INTEGRITY_SECRET = "test_integrity_secret"
+WOMPI_EVENTS_SECRET = "test_events_secret"
+FAKE_PAYMENT_WEBHOOK_SECRET = "test_fake_webhook_secret"
