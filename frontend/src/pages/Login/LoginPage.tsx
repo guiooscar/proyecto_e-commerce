@@ -1,8 +1,10 @@
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
+import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../hooks/useAuth";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import type { ApiError } from "../../types/api.types";
 
 interface LocationState {
@@ -13,6 +15,7 @@ interface LocationState {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
+  useDocumentTitle("Iniciar sesión");
   const { login, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -81,6 +84,13 @@ export function LoginPage() {
         <p className="mt-2 text-sm text-atelier-muted">
           Ingresa con tu correo electrónico para consultar tus pedidos y tu cuenta.
         </p>
+
+        {state?.from?.pathname === "/checkout" && (
+          <Alert variant="info" className="mt-6">
+            Inicia sesión para finalizar tu compra. Los productos de tu carrito se conservarán
+            automáticamente.
+          </Alert>
+        )}
 
         {state?.registeredEmail && (
           <Alert variant="success" className="mt-6">
@@ -157,20 +167,15 @@ export function LoginPage() {
             )}
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className="atelier-btn-primary w-full"
+            variant="primary"
+            fullWidth
+            loading={submitting}
+            loadingText="Ingresando..."
           >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Ingresando...
-              </>
-            ) : (
-              "Ingresar"
-            )}
-          </button>
+            Ingresar
+          </Button>
         </form>
 
         <div className="mt-8 border-t border-atelier-border pt-6 text-center text-xs text-atelier-muted">

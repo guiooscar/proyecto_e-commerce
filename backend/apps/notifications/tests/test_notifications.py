@@ -34,13 +34,13 @@ def test_order_notifications_send_html_text_and_prevent_duplicates():
     order = create_order_from_cart(user=user, shipping_address_id=addr.id)
     assert len(mail.outbox) == 1
     assert order.order_number in mail.outbox[0].subject
-    assert len(mail.outbox[0].alternatives) == 1  # HTML alternative attached
+    assert len(mail.outbox[0].alternatives) == 1  # Alternativa HTML adjunta
 
-    # Calling again for the same event does not duplicate email
+    # Invocar nuevamente para el mismo evento no duplica el correo
     send_order_notification(order=order, event_type=NotificationLog.EventType.ORDER_CREATED)
     assert len(mail.outbox) == 1
 
-    # Transitioning through lifecycle triggers distinct notifications
+    # Transicionar por el ciclo de vida dispara notificaciones distintas
     transition_order_status(order_number=order.order_number, new_status=Order.Status.PAID)
     transition_order_status(order_number=order.order_number, new_status=Order.Status.PROCESSING)
     transition_order_status(order_number=order.order_number, new_status=Order.Status.SHIPPED)

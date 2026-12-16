@@ -24,7 +24,7 @@ export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
     <div
       role="status"
       aria-label="Cargando productos"
-      className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4"
     >
       {Array.from({ length: count }).map((_, idx) => (
         <div key={idx} className="animate-pulse">
@@ -64,11 +64,13 @@ export function EmptyState({
   description,
   actionLabel,
   actionTo,
+  onAction,
 }: {
   title: string;
   description: string;
   actionLabel?: string;
   actionTo?: string;
+  onAction?: () => void;
 }) {
   return (
     <div className="border border-atelier-border bg-atelier-surface/60 px-6 py-16 text-center">
@@ -79,6 +81,11 @@ export function EmptyState({
         <Link to={actionTo} className="atelier-btn-secondary mt-6">
           {actionLabel}
         </Link>
+      )}
+      {actionLabel && !actionTo && onAction && (
+        <button type="button" onClick={onAction} className="atelier-btn-secondary mt-6">
+          {actionLabel}
+        </button>
       )}
     </div>
   );

@@ -73,7 +73,7 @@ class Order(models.Model):
         "estado", max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True
     )
 
-    # Snapshot of shipping address at checkout time
+    # Instantánea de la dirección de envío al momento del checkout
     shipping_recipient_name = models.CharField("destinatario", max_length=150)
     shipping_phone = models.CharField("teléfono", max_length=30)
     shipping_street_address = models.CharField("dirección", max_length=255)

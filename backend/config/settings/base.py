@@ -1,5 +1,5 @@
 """
-Base settings for the clothing e-commerce project.
+Configuración base para el proyecto de comercio electrónico de ropa.
 """
 import os
 from datetime import timedelta
@@ -24,13 +24,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Third-party
+    # Terceros
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
     "django_filters",
     "drf_spectacular",
-    # Local apps
+    # Aplicaciones locales
     "apps.users",
     "apps.catalog",
     "apps.cart",
@@ -71,7 +71,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# Database configuration (MySQL by default for Docker / WHM, SQLite optional fallback)
+# Configuración de base de datos (MySQL por defecto para Docker / WHM, SQLite opcional de respaldo)
 DB_ENGINE = os.getenv("DB_ENGINE", "mysql").lower()
 if DB_ENGINE == "sqlite":
     DATABASES = {
@@ -163,7 +163,7 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-# CORS configuration (explicit origins + custom X-Cart-ID header)
+# Configuración CORS (orígenes explícitos + encabezado personalizado X-Cart-ID)
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
@@ -181,7 +181,7 @@ CORS_ALLOW_CREDENTIALS = (
     os.getenv("CORS_ALLOW_CREDENTIALS", "False").lower() == "true"
 )
 
-# Payments configuration (credentials via environment variables)
+# Configuración de pagos (credenciales mediante variables de entorno)
 DEFAULT_CURRENCY = os.getenv("DEFAULT_CURRENCY", "COP")
 PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "wompi")
 ALLOW_FAKE_PAYMENT_PROVIDER = (
@@ -220,7 +220,7 @@ LOGGING = {
     },
 }
 
-# Email notifications configuration
+# Configuración de notificaciones por correo electrónico
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )

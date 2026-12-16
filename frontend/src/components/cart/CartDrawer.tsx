@@ -1,10 +1,11 @@
 import { ArrowRight, Minus, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../../hooks/useCart";
 import type { ApiError } from "../../types/api.types";
 import { formatCurrency } from "../../utils/formatters";
 import { Alert } from "../ui/Alert";
+import { LinkButton } from "../ui/Button";
 import { EmptyCart } from "./EmptyCart";
 
 export function CartDrawer() {
@@ -20,14 +21,26 @@ export function CartDrawer() {
   } = useCart();
 
   const [drawerError, setDrawerError] = useState<string | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isDrawerOpen) {
       setDrawerError(null);
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
       return;
     }
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 60);
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -36,14 +49,11 @@ export function CartDrawer() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isDrawerOpen, closeDrawer]);
-
-  if (!isDrawerOpen) {
-    return null;
-  }
 
   const items = cart?.items ?? [];
   const busy = isUpdating || isRemoving;
@@ -63,21 +73,31 @@ export function CartDrawer() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end"
+      className={`fixed inset-0 z-50 flex justify-end transition-[visibility] duration-300 ${
+        isDrawerOpen ? "visible" : "invisible pointer-events-none"
+      }`}
       role="dialog"
       aria-modal="true"
+      aria-hidden={!isDrawerOpen}
       aria-label="Mini carrito"
     >
       {/* Backdrop */}
       <button
         type="button"
         onClick={closeDrawer}
+        tabIndex={isDrawerOpen ? 0 : -1}
         aria-label="Cerrar panel del carrito"
-        className="fixed inset-0 bg-atelier-black/45 transition-opacity"
+        className={`fixed inset-0 bg-atelier-black/45 transition-opacity duration-300 ease-out ${
+          isDrawerOpen ? "opacity-100" : "opacity-0"
+        }`}
       />
 
       {/* Panel lateral */}
-      <div className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-atelier-border bg-atelier-white shadow-2xl">
+      <div
+        className={`relative z-10 flex h-full w-full max-w-md flex-col border-l border-atelier-border bg-atelier-white shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isDrawerOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-atelier-border px-6 py-5">
           <div>
             <p className="atelier-eyebrow">Bolsa de compra</p>
@@ -86,10 +106,12 @@ export function CartDrawer() {
             </h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={closeDrawer}
+            tabIndex={isDrawerOpen ? 0 : -1}
             aria-label="Cerrar carrito"
-            className="flex h-11 w-11 items-center justify-center text-atelier-charcoal hover:bg-atelier-surface"
+            className="flex h-11 w-11 items-center justify-center text-atelier-charcoal transition-[background-color,transform] duration-150 hover:bg-atelier-surface active:scale-95"
           >
             <X className="h-5 w-5" />
           </button>
@@ -128,9 +150,19 @@ export function CartDrawer() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-atelier-black">
-                        {item.product_name}
-                      </p>
+                      {item.product_slug ? (
+                        <Link
+                          to={`/products/${item.product_slug}`}
+                          onClick={closeDrawer}
+                          className="block truncate text-sm font-medium text-atelier-black hover:underline"
+                        >
+                          {item.product_name}
+                        </Link>
+                      ) : (
+                        <p className="truncate text-sm font-medium text-atelier-black">
+                          {item.product_name}
+                        </p>
+                      )}
                       <p className="mt-0.5 text-xs text-atelier-muted">
                         Talla {item.size} · {item.color}
                       </p>
@@ -142,7 +174,7 @@ export function CartDrawer() {
                             disabled={busy}
                             onClick={() => void handleQty(item.id, item.quantity - 1)}
                             aria-label={`Disminuir cantidad de ${item.product_name}`}
-                            className="flex h-8 w-8 items-center justify-center text-atelier-black hover:bg-atelier-surface disabled:opacity-40"
+                            className="flex h-8 w-8 items-center justify-center text-atelier-black transition-[background-color,transform] duration-150 hover:bg-atelier-surface active:scale-95 disabled:opacity-40"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -154,7 +186,7 @@ export function CartDrawer() {
                             disabled={busy}
                             onClick={() => void handleQty(item.id, item.quantity + 1)}
                             aria-label={`Aumentar cantidad de ${item.product_name}`}
-                            className="flex h-8 w-8 items-center justify-center text-atelier-black hover:bg-atelier-surface disabled:opacity-40"
+                            className="flex h-8 w-8 items-center justify-center text-atelier-black transition-[background-color,transform] duration-150 hover:bg-atelier-surface active:scale-95 disabled:opacity-40"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -165,7 +197,7 @@ export function CartDrawer() {
                           disabled={busy}
                           onClick={() => void handleQty(item.id, 0)}
                           aria-label={`Eliminar ${item.product_name}`}
-                          className="flex h-8 w-8 items-center justify-center text-atelier-muted hover:text-atelier-error-text disabled:opacity-40"
+                          className="flex h-8 w-8 items-center justify-center text-atelier-muted transition-colors duration-150 hover:text-atelier-error-text disabled:opacity-40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -189,21 +221,23 @@ export function CartDrawer() {
               <span className="tabular-nums">{formatCurrency(cart.total_amount)}</span>
             </div>
             <div className="mt-5 grid grid-cols-1 gap-2.5">
-              <Link
+              <LinkButton
                 to="/checkout"
+                variant="primary"
+                fullWidth
                 onClick={closeDrawer}
-                className="atelier-btn-primary w-full"
               >
                 Finalizar compra
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
+              </LinkButton>
+              <LinkButton
                 to="/cart"
+                variant="secondary"
+                fullWidth
                 onClick={closeDrawer}
-                className="atelier-btn-secondary w-full"
               >
                 Ir al carrito completo
-              </Link>
+              </LinkButton>
             </div>
           </div>
         )}

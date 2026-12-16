@@ -39,8 +39,8 @@ EVENT_MESSAGES = {
 
 def send_order_notification(*, order, event_type: str) -> NotificationLog:
     """
-    Send an HTML + text email for an order lifecycle event without duplicating
-    previously sent notifications and without failing the caller on SMTP errors.
+    Envía un correo HTML + texto para un evento del ciclo de vida del pedido sin duplicar
+    notificaciones enviadas previamente y sin fallar al invocador ante errores SMTP.
     """
     existing = NotificationLog.objects.filter(order=order, event_type=event_type).first()
     if existing and existing.status == NotificationLog.Status.SENT:
@@ -83,7 +83,7 @@ def send_order_notification(*, order, event_type: str) -> NotificationLog:
         log_entry.status = NotificationLog.Status.SENT
         log_entry.error_message = ""
         log_entry.sent_at = timezone.now()
-    except Exception as exc:  # pragma: no cover - defensive error capture
+    except Exception as exc:  # pragma: no cover - captura defensiva de errores
         logger.exception("Error enviando notificación %s para %s", event_type, order.order_number)
         log_entry.status = NotificationLog.Status.FAILED
         log_entry.error_message = str(exc)

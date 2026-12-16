@@ -22,27 +22,27 @@ from .models import (
 
 
 class OrderServiceError(Exception):
-    """Base domain error for order operations."""
+    """Error base de dominio para operaciones de órdenes."""
 
 
 class EmptyCartError(OrderServiceError):
-    """Raised when attempting checkout with an empty cart."""
+    """Se lanza cuando se intenta hacer checkout con un carrito vacío."""
 
 
 class InvalidShippingAddressError(OrderServiceError):
-    """Raised when the shipping address does not exist or does not belong to the user."""
+    """Se lanza cuando la dirección de envío no existe o no pertenece al usuario."""
 
 
 class InsufficientStockError(OrderServiceError):
-    """Raised when a variant lacks sufficient stock or is inactive at checkout."""
+    """Se lanza cuando una variante no tiene stock suficiente o está inactiva en el checkout."""
 
 
 class InvalidOrderTransitionError(OrderServiceError):
-    """Raised when an order status transition is not allowed."""
+    """Se lanza cuando una transición de estado de orden no está permitida."""
 
 
 class OrderNotFoundError(OrderServiceError):
-    """Raised when an order cannot be found."""
+    """Se lanza cuando no se encuentra una orden."""
 
 
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
@@ -72,7 +72,7 @@ def create_order_from_cart(
     notes: str = "",
     shipping_cost: Decimal = Decimal("0.00"),
 ) -> Order:
-    """Convert the user's cart into an Order, deduct stock with audit log, and notify."""
+    """Convierte el carrito del usuario en una orden, descuenta stock con auditoría y notifica."""
     address = ShippingAddress.objects.filter(id=shipping_address_id, user=user).first()
     if not address:
         raise InvalidShippingAddressError(
@@ -88,7 +88,7 @@ def create_order_from_cart(
         raise EmptyCartError("El carrito está vacío.")
 
     variant_ids = [item.variant_id for item in cart_items]
-    # Lock variants in deterministic UUID order to prevent deadlocks under concurrency.
+    # Bloquear variantes en orden determinista de UUID para evitar deadlocks bajo concurrencia.
     locked_variants = {
         v.id: v
         for v in ProductVariant.objects.select_for_update()
@@ -206,7 +206,7 @@ def _restore_order_stock(*, order: Order, actor, reason: str) -> None:
 def transition_order_status(
     *, order_number: str, new_status: str, actor=None, reason: str = ""
 ) -> Order:
-    """Apply a controlled status transition and log OrderStatusHistory."""
+    """Aplica una transición de estado controlada y registra OrderStatusHistory."""
     order = Order.objects.select_for_update().filter(order_number=order_number).first()
     if not order:
         raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
@@ -250,7 +250,7 @@ def transition_order_status(
 def cancel_order(
     *, order_number: str, actor, reason: str, is_admin: bool = False
 ) -> Order:
-    """Cancel an order, restore inventory once, and create a RefundRequest if paid."""
+    """Cancela una orden, restituye el inventario una sola vez y crea un RefundRequest si fue pagada."""
     if not reason or not reason.strip():
         raise OrderServiceError("El motivo de cancelación es obligatorio.")
 
@@ -321,7 +321,7 @@ def cancel_order(
 def confirm_order_refund(
     *, order_number: str, actor, resolution_notes: str = ""
 ) -> RefundRequest:
-    """Confirm a pending RefundRequest and mark the cancelled order as REFUNDED."""
+    """Confirma un RefundRequest pendiente y marca la orden cancelada como REFUNDED."""
     order = Order.objects.select_for_update().filter(order_number=order_number).first()
     if not order:
         raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")

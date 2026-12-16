@@ -6,7 +6,7 @@ from .wompi import WompiProvider
 
 
 class UnsupportedProviderError(ValueError):
-    """Raised when an unknown payment provider is requested."""
+    """Se lanza cuando se solicita un proveedor de pagos desconocido."""
 
 
 PROVIDERS: dict[str, type[PaymentProvider]] = {

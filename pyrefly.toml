@@ -1,0 +1,17 @@
+project-includes = ["backend"]
+project-excludes = [
+  "backend/venv",
+  "backend/**/migrations",
+  "backend/**/__pycache__",
+  "frontend",
+]
+search-path = ["backend"]
+python-interpreter-path = "backend/venv/Scripts/python.exe"
+
+[errors]
+missing-attribute = false
+missing-argument = false
+unexpected-keyword = false
+bad-assignment = false
+untyped-import = false
+

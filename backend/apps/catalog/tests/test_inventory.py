@@ -23,7 +23,7 @@ def test_inventory_adjustment_audit_prevents_negative_stock_and_checks_permissio
         product=prod, sku="CHINO-M-BEI", size="M", color="Beige", price="89.90", stock=5
     )
 
-    # Customer is blocked
+    # El cliente tiene el acceso bloqueado
     cust_client = APIClient()
     cust_client.force_authenticate(user=customer)
     assert (
@@ -43,7 +43,7 @@ def test_inventory_adjustment_audit_prevents_negative_stock_and_checks_permissio
     mgr_client = APIClient()
     mgr_client.force_authenticate(user=manager)
 
-    # Positive entry
+    # Entrada positiva
     res_in = mgr_client.post(
         "/api/catalog/inventory/adjust/",
         {
@@ -58,7 +58,7 @@ def test_inventory_adjustment_audit_prevents_negative_stock_and_checks_permissio
     assert res_in.data["previous_stock"] == 5
     assert res_in.data["new_stock"] == 15
 
-    # Negative stock prevented
+    # Se impide el stock negativo
     res_neg = mgr_client.post(
         "/api/catalog/inventory/adjust/",
         {
@@ -73,7 +73,7 @@ def test_inventory_adjustment_audit_prevents_negative_stock_and_checks_permissio
     variant.refresh_from_db()
     assert variant.stock == 15
 
-    # Movements endpoint lists history
+    # El endpoint de movimientos lista el historial
     res_list = mgr_client.get(f"/api/catalog/inventory/movements/?variant={variant.id}")
     assert res_list.status_code == status.HTTP_200_OK
     assert res_list.data["count"] == 1

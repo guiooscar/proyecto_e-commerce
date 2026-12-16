@@ -3,8 +3,8 @@ from rest_framework import permissions
 
 class DjangoModelPermissionsOrAnonReadOnly(permissions.DjangoModelPermissionsOrAnonReadOnly):
     """
-    Allows unauthenticated/authenticated read-only access (GET, HEAD, OPTIONS),
-    and enforces Django model permissions (via Groups/user_permissions) for writes.
+    Permite acceso de solo lectura (GET, HEAD, OPTIONS) autenticado o anónimo,
+    y exige permisos de modelo de Django (mediante grupos o permisos de usuario) para escritura.
     """
 
     perms_map = {
@@ -19,7 +19,7 @@ class DjangoModelPermissionsOrAnonReadOnly(permissions.DjangoModelPermissionsOrA
 
 
 class HasDjangoPermission(permissions.BasePermission):
-    """Reusable permission class checking a specific Django permission codename."""
+    """Clase de permiso reutilizable que verifica un codename de permiso específico en Django."""
 
     def __init__(self, perm_codename: str):
         self.perm_codename = perm_codename
@@ -36,7 +36,7 @@ class HasDjangoPermission(permissions.BasePermission):
 
 
 class IsInGroup(permissions.BasePermission):
-    """Reusable permission class checking membership in one of the allowed Django Groups."""
+    """Clase de permiso reutilizable que verifica pertenencia a alguno de los grupos de Django permitidos."""
 
     def __init__(self, *group_names: str):
         self.group_names = set(group_names)

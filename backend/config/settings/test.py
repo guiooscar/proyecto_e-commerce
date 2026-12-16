@@ -6,7 +6,7 @@ globals().update(
 
 DEBUG = False
 
-# Use in-memory SQLite for fast automated tests when no MySQL daemon is running
+# Usar SQLite en memoria para pruebas automatizadas rápidas cuando no hay demonio de MySQL activo
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -28,7 +28,7 @@ REST_FRAMEWORK = {
     },
 }
 
-# Isolated test secrets for payment providers
+# Secretos aislados de prueba para proveedores de pago
 WOMPI_PUBLIC_KEY = "pub_test_wompi_key"
 WOMPI_PRIVATE_KEY = "prv_test_wompi_key"
 WOMPI_INTEGRITY_SECRET = "test_integrity_secret"

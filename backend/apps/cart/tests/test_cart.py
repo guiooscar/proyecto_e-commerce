@@ -29,7 +29,7 @@ def clothing_variant():
 def test_anonymous_cart_add_update_stock_validation_and_delete(clothing_variant):
     client = APIClient()
 
-    # Add 2 items -> creates anonymous cart
+    # Agregar 2 ítems -> crea un carrito anónimo
     res = client.post(
         "/api/cart/items/",
         {"variant_id": str(clothing_variant.id), "quantity": 2},
@@ -42,7 +42,7 @@ def test_anonymous_cart_add_update_stock_validation_and_delete(clothing_variant)
 
     item_id = res.data["items"][0]["id"]
 
-    # Attempt to exceed stock (stock=5)
+    # Intento de superar el stock disponible (stock=5)
     over_res = client.patch(
         f"/api/cart/items/{item_id}/",
         {"quantity": 6},
@@ -51,7 +51,7 @@ def test_anonymous_cart_add_update_stock_validation_and_delete(clothing_variant)
     )
     assert over_res.status_code == status.HTTP_400_BAD_REQUEST
 
-    # Update to 0 removes item
+    # Actualizar a 0 elimina el ítem
     zero_res = client.patch(
         f"/api/cart/items/{item_id}/",
         {"quantity": 0},
@@ -77,7 +77,7 @@ def test_merge_anonymous_cart_on_login_caps_at_stock(clothing_variant):
     assert anon_res.status_code == status.HTTP_201_CREATED
     anon_cart_id = anon_res.data["id"]
 
-    # Login with X-Cart-ID triggers merge (3 + 4 = 7, capped at stock=5)
+    # Iniciar sesión con X-Cart-ID dispara la fusión (3 + 4 = 7, limitado a stock=5)
     login_res = client.post(
         "/api/auth/login/",
         {"email": "comprador@tienda.com", "password": "StrongPassword123!"},

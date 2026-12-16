@@ -9,15 +9,15 @@ from .models import Cart, CartItem
 
 
 class CartServiceError(Exception):
-    """Base domain error for cart operations."""
+    """Error base de dominio para operaciones del carrito."""
 
 
 class InsufficientStockError(CartServiceError):
-    """Raised when requested quantity exceeds available variant stock."""
+    """Se lanza cuando la cantidad solicitada supera el stock disponible de la variante."""
 
 
 class VariantNotAvailableError(CartServiceError):
-    """Raised when a product variant does not exist or is inactive."""
+    """Se lanza cuando una variante de producto no existe o está inactiva."""
 
 
 def _parse_uuid(value: str | None) -> uuid.UUID | None:
@@ -30,7 +30,7 @@ def _parse_uuid(value: str | None) -> uuid.UUID | None:
 
 
 def get_or_create_cart(*, user=None, cart_id: str | None = None) -> Cart:
-    """Resolve the active Cart for an authenticated user or anonymous X-Cart-ID."""
+    """Resuelve el carrito activo para un usuario autenticado o un X-Cart-ID anónimo."""
     if user and user.is_authenticated:
         cart, _ = Cart.objects.get_or_create(user=user)
         return cart
@@ -112,7 +112,7 @@ def clear_cart(*, cart: Cart) -> None:
 
 @transaction.atomic
 def merge_carts(*, anonymous_cart_id: str, user) -> Cart | None:
-    """Merge an anonymous cart into the authenticated user's cart, capping at stock."""
+    """Fusiona un carrito anónimo en el carrito del usuario autenticado, limitando al stock disponible."""
     parsed_id = _parse_uuid(anonymous_cart_id)
     if not parsed_id:
         return None

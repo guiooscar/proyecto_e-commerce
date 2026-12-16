@@ -13,23 +13,23 @@ from .providers import UnsupportedProviderError, get_payment_provider
 
 
 class PaymentServiceError(Exception):
-    """Base domain error for payment operations."""
+    """Error base de dominio para operaciones de pago."""
 
 
 class OrderNotPayableError(PaymentServiceError):
-    """Raised when the order does not exist or cannot be paid."""
+    """Se lanza cuando la orden no existe o no puede ser pagada."""
 
 
 class InvalidWebhookSignatureError(PaymentServiceError):
-    """Raised when webhook cryptographic signature verification fails."""
+    """Se lanza cuando falla la verificación criptográfica de la firma del webhook."""
 
 
 class PaymentNotFoundError(PaymentServiceError):
-    """Raised when a webhook references an unknown Payment."""
+    """Se lanza cuando un webhook referencia un Payment desconocido."""
 
 
 class PaymentMismatchError(PaymentServiceError):
-    """Raised when webhook amount/currency/reference mismatches the stored Order."""
+    """Se lanza cuando el monto, moneda o referencia del webhook no coincide con la orden."""
 
 
 @transaction.atomic
@@ -40,7 +40,7 @@ def initiate_order_payment(
     provider_name: str | None = None,
     redirect_url: str = "",
 ) -> Payment:
-    """Create a Payment for a user's pending Order using backend-verified totals."""
+    """Crea un Payment para una orden pendiente del usuario usando totales verificados en backend."""
     order = (
         Order.objects.select_for_update()
         .filter(order_number=order_number, user=user)
@@ -84,9 +84,9 @@ def process_payment_webhook(
     *, provider_name: str, payload: dict, headers: dict
 ) -> tuple[Payment | None, bool]:
     """
-    Validate, verify idempotency, cross-check amounts/currency/reference,
-    and update Payment & Order states from an authentic provider webhook.
-    Returns (payment, processed_now).
+    Valida, verifica idempotencia, contrasta montos/moneda/referencia
+    y actualiza los estados de Payment y Order desde un webhook auténtico del proveedor.
+    Retorna (payment, processed_now).
     """
     try:
         provider = get_payment_provider(provider_name)

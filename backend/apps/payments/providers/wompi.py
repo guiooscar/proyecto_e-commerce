@@ -17,7 +17,7 @@ def _resolve_dotted_path(data: dict, dotted_path: str):
 
 
 class WompiProvider(PaymentProvider):
-    """Wompi Colombia payment provider (sandbox/production configurable via env)."""
+    """Proveedor de pagos Wompi Colombia (sandbox/producción configurable por variables de entorno)."""
 
     name = "wompi"
 

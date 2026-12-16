@@ -1,14 +1,19 @@
+from decimal import Decimal
+
+from django.db.models import Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalog.models import Category, Product, ProductVariant
 from apps.users.permissions import IsInGroup
 
 from .filters import OrderFilter
 from .models import Order, ShippingAddress
 from .serializers import (
+    AdminDashboardStatsSerializer,
     CheckoutInputSerializer,
     OrderCancelInputSerializer,
     OrderSerializer,
@@ -214,3 +219,61 @@ class CheckoutView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class AdminDashboardStatsView(APIView):
+    """Métricas agregadas de solo lectura para el dashboard administrativo."""
+
+    permission_classes = (IsInGroup("Admin", "CatalogManager", "OrderManager"),)
+
+    @extend_schema(responses={200: AdminDashboardStatsSerializer})
+    def get(self, request):
+        user = request.user
+        is_admin_or_super = user.is_superuser or user.groups.filter(name="Admin").exists()
+        can_catalog = (
+            is_admin_or_super
+            or user.groups.filter(name="CatalogManager").exists()
+            or user.has_perm("catalog.change_product")
+        )
+        can_orders = is_admin_or_super or user.groups.filter(name="OrderManager").exists()
+
+        payload = {
+            "total_products": None,
+            "active_products": None,
+            "total_categories": None,
+            "low_stock_variants": None,
+            "total_orders": None,
+            "pending_orders": None,
+            "paid_orders": None,
+            "total_sales": None,
+        }
+
+        if can_catalog:
+            payload["total_products"] = Product.objects.count()
+            payload["active_products"] = Product.objects.filter(is_active=True).count()
+            payload["total_categories"] = Category.objects.count()
+            payload["low_stock_variants"] = ProductVariant.objects.filter(
+                is_active=True, stock__lte=5
+            ).count()
+
+        if can_orders:
+            paid_sales_statuses = (
+                Order.Status.PAID,
+                Order.Status.PROCESSING,
+                Order.Status.SHIPPED,
+                Order.Status.DELIVERED,
+            )
+            payload["total_orders"] = Order.objects.count()
+            payload["pending_orders"] = Order.objects.filter(
+                status=Order.Status.PENDING
+            ).count()
+            payload["paid_orders"] = Order.objects.filter(
+                status=Order.Status.PAID
+            ).count()
+            total_sales = Order.objects.filter(
+                status__in=paid_sales_statuses
+            ).aggregate(total=Sum("total_amount"))["total"]
+            payload["total_sales"] = total_sales or Decimal("0.00")
+
+        serializer = AdminDashboardStatsSerializer(payload)
+        return Response(serializer.data, status=status.HTTP_200_OK)

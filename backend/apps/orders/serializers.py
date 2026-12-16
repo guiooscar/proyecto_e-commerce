@@ -183,3 +183,14 @@ class ShipmentEventInputSerializer(serializers.Serializer):
 
 class RefundConfirmInputSerializer(serializers.Serializer):
     resolution_notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminDashboardStatsSerializer(serializers.Serializer):
+    total_products = serializers.IntegerField(allow_null=True)
+    active_products = serializers.IntegerField(allow_null=True)
+    total_categories = serializers.IntegerField(allow_null=True)
+    low_stock_variants = serializers.IntegerField(allow_null=True)
+    total_orders = serializers.IntegerField(allow_null=True)
+    pending_orders = serializers.IntegerField(allow_null=True)
+    paid_orders = serializers.IntegerField(allow_null=True)
+    total_sales = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)

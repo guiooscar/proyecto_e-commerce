@@ -25,6 +25,86 @@
   --color-atelier-error-bg: #fef2f2;
 
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Tokens centralizados de Motion Design */
+  --motion-micro: 160ms;
+  --motion-button: 200ms;
+  --motion-panel: 300ms;
+  --motion-reveal: 380ms;
+  --motion-image: 420ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes atelier-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes atelier-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes atelier-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes atelier-ken-burns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes atelier-lookbook-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes atelier-line-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes atelier-pulse-soft {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @layer base {
@@ -54,23 +134,23 @@
   }
 
   .atelier-btn-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-atelier-black px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-white uppercase transition-colors duration-200 hover:border-atelier-charcoal hover:bg-atelier-charcoal disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-atelier-black px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-white uppercase transition-[background-color,border-color,transform,opacity] duration-200 ease-out hover:border-atelier-charcoal hover:bg-atelier-charcoal active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-btn-secondary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-transparent px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-black uppercase transition-colors duration-200 hover:bg-atelier-black hover:text-atelier-white disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-atelier-black bg-transparent px-6 py-2.5 text-xs font-medium tracking-[0.16em] text-atelier-black uppercase transition-[background-color,color,transform,opacity] duration-200 ease-out hover:bg-atelier-black hover:text-atelier-white active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-btn-tertiary {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 text-xs font-medium tracking-[0.14em] text-atelier-muted uppercase transition-colors hover:text-atelier-black hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 text-xs font-medium tracking-[0.14em] text-atelier-muted uppercase transition-colors duration-200 hover:text-atelier-black hover:underline hover:underline-offset-4 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-btn-danger {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 border border-atelier-error-border bg-transparent px-4 py-2 text-xs font-medium tracking-[0.14em] text-atelier-error-text uppercase transition-colors hover:border-atelier-error-text hover:bg-atelier-error-bg disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 border border-atelier-error-border bg-transparent px-4 py-2 text-xs font-medium tracking-[0.14em] text-atelier-error-text uppercase transition-[background-color,border-color,transform,opacity] duration-200 ease-out hover:border-atelier-error-text hover:bg-atelier-error-bg active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .atelier-input {
-    @apply min-h-11 w-full border border-atelier-border bg-atelier-white px-3.5 py-2.5 text-sm text-atelier-black placeholder:text-atelier-muted transition-colors focus:border-atelier-black focus:outline-none disabled:bg-atelier-surface disabled:opacity-60;
+    @apply min-h-11 w-full border border-atelier-border bg-atelier-white px-3.5 py-2.5 text-sm text-atelier-black placeholder:text-atelier-muted transition-colors duration-150 focus:border-atelier-black focus:outline-none disabled:bg-atelier-surface disabled:opacity-60;
   }
 
   .atelier-input-error {
@@ -79,5 +159,84 @@
 
   .atelier-eyebrow {
     @apply text-[11px] font-medium tracking-[0.22em] text-atelier-muted uppercase;
+  }
+
+  .atelier-hero-stagger {
+    animation: atelier-hero-in var(--motion-reveal) var(--ease-editorial) both;
+  }
+
+  .atelier-image-fade {
+    animation: atelier-fade-in 260ms var(--ease-standard) both;
+  }
+
+  .atelier-badge-pop {
+    animation: atelier-badge-pop 280ms var(--ease-editorial);
+  }
+
+  .atelier-ken-burns {
+    animation: atelier-ken-burns 5.2s var(--ease-standard) forwards;
+    will-change: transform;
+  }
+
+  .atelier-lookbook-progress {
+    transform-origin: left;
+    animation: atelier-lookbook-progress 4.5s linear forwards;
+  }
+
+  .atelier-line-in {
+    transform-origin: left;
+    animation: atelier-line-in 480ms var(--ease-editorial) both;
+  }
+
+  .atelier-pulse-soft {
+    animation: atelier-pulse-soft 2.2s ease-in-out infinite;
+  }
+
+  .atelier-no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .atelier-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Accesibilidad: respetar prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .atelier-hero-stagger,
+  .atelier-image-fade,
+  .atelier-badge-pop,
+  .atelier-ken-burns,
+  .atelier-lookbook-progress,
+  .atelier-line-in,
+  .atelier-pulse-soft {
+    animation: none !important;
+  }
+
+  .atelier-reveal {
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
+    transform: none !important;
+  }
+
+  .atelier-cta,
+  .atelier-btn-primary,
+  .atelier-btn-secondary,
+  .atelier-btn-tertiary,
+  .atelier-btn-danger {
+    transition-duration: 120ms !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .atelier-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

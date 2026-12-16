@@ -6,9 +6,11 @@ import { EmptyCart } from "../../components/cart/EmptyCart";
 import { ErrorState, LoadingState } from "../../components/common/StatusFeedback";
 import { Alert } from "../../components/ui/Alert";
 import { useCart } from "../../hooks/useCart";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import type { ApiError } from "../../types/api.types";
 
 export function CartPage() {
+  useDocumentTitle("Tu carrito");
   const {
     cart,
     isLoading,

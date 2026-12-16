@@ -97,7 +97,7 @@ export function Header() {
             ) : (
               <Link
                 to="/login"
-                aria-label="Iniciar sesión"
+                aria-label="Ingresar"
                 className="inline-flex h-11 items-center gap-1.5 px-2 text-xs font-medium tracking-[0.14em] text-atelier-charcoal uppercase transition-colors hover:text-atelier-black"
               >
                 <User className="h-4 w-4 stroke-[1.75]" />

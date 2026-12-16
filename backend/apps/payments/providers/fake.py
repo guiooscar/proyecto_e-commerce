@@ -8,7 +8,7 @@ from .base import PaymentInitiationResult, PaymentProvider, WebhookEventData
 
 
 class FakePaymentProvider(PaymentProvider):
-    """Local payment simulator for automated tests and offline development."""
+    """Simulador de pagos local para pruebas automatizadas y desarrollo sin conexión."""
 
     name = "fake"
 

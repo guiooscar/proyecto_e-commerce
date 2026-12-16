@@ -5,7 +5,7 @@ from django.db import models
 
 
 class UserManager(BaseUserManager):
-    """Custom manager using email as the unique identifier."""
+    """Gestor personalizado que usa el correo electrónico como identificador único."""
 
     use_in_migrations = True
 
@@ -34,7 +34,7 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractUser):
-    """Custom user model authenticated via email with UUID primary key."""
+    """Modelo de usuario personalizado autenticado por correo con clave primaria UUID."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     username = None

@@ -1,5 +1,5 @@
 """
-Root URL configuration for the clothing e-commerce project.
+Configuración raíz de URLs para el proyecto de comercio electrónico de ropa.
 """
 from django.conf import settings
 from django.conf.urls.static import static

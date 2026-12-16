@@ -1,5 +1,34 @@
 import type { Product } from "../types/catalog.types";
 
+const SIZE_ORDER: Record<string, number> = {
+  XXS: 0,
+  XS: 1,
+  S: 2,
+  M: 3,
+  L: 4,
+  XL: 5,
+  XXL: 6,
+  XXXL: 7,
+  UNICA: 8,
+};
+
+export function sortSizes(sizes: string[]): string[] {
+  return [...sizes].sort((a, b) => {
+    const orderA = SIZE_ORDER[a.toUpperCase()];
+    const orderB = SIZE_ORDER[b.toUpperCase()];
+    if (orderA !== undefined && orderB !== undefined) {
+      return orderA - orderB;
+    }
+    if (orderA !== undefined) {
+      return -1;
+    }
+    if (orderB !== undefined) {
+      return 1;
+    }
+    return a.localeCompare(b, "es");
+  });
+}
+
 export function formatCurrency(value: string | number): string {
   const numeric = typeof value === "string" ? Number.parseFloat(value) : value;
   if (Number.isNaN(numeric)) {

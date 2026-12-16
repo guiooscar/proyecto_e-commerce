@@ -71,7 +71,7 @@ def test_wompi_initiate_and_approved_webhook_marks_order_paid():
     client = APIClient()
     client.force_authenticate(user=user)
 
-    # Backend ignores any forged price if sent and uses order.total_amount
+    # El backend ignora cualquier precio alterado enviado y usa order.total_amount
     init_res = client.post(
         "/api/payments/initiate/",
         {
@@ -188,7 +188,7 @@ def test_fake_provider_pending_webhook_and_duplicate_idempotency():
     assert first.status_code == status.HTTP_200_OK
     assert first.data["duplicate"] is False
 
-    # Duplicate event must be idempotent
+    # El evento duplicado debe ser idempotente
     second = wh_client.post(
         "/api/payments/webhooks/fake/",
         payload,
@@ -214,7 +214,7 @@ def test_invalid_webhook_signature_and_amount_mismatch_are_rejected():
     )
     reference = init_res.data["reference"]
 
-    # 1. Invalid signature
+    # 1. Firma inválida
     bad_payload, _ = _build_wompi_webhook_payload(
         tx_id="tx-forged",
         tx_status="APPROVED",
@@ -232,7 +232,7 @@ def test_invalid_webhook_signature_and_amount_mismatch_are_rejected():
     assert bad_sig_res.status_code == status.HTTP_401_UNAUTHORIZED
     assert PaymentWebhookEvent.objects.count() == 0
 
-    # 2. Valid signature but tampered amount_in_cents
+    # 2. Firma válida pero amount_in_cents alterado
     mismatch_payload, mismatch_checksum = _build_wompi_webhook_payload(
         tx_id="tx-mismatch",
         tx_status="APPROVED",

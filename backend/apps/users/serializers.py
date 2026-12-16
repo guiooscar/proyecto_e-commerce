@@ -36,6 +36,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
-    """Authenticates via email/password and returns JWT tokens."""
+    """Autentica mediante correo/contraseña y retorna tokens JWT."""
 
     username_field = User.USERNAME_FIELD

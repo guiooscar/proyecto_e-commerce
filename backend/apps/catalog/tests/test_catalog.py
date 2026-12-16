@@ -87,7 +87,7 @@ def test_catalog_manager_image_and_variant_validations():
     client = APIClient()
     client.force_authenticate(user=manager)
 
-    # Invalid price and hex color
+    # Precio y color hexadecimal inválidos
     bad_var = client.post(
         "/api/catalog/variants/",
         {
@@ -105,7 +105,7 @@ def test_catalog_manager_image_and_variant_validations():
     assert "price" in bad_var.data
     assert "color_hex" in bad_var.data
 
-    # Duplicate (product, size, color) returns 400 cleanly
+    # Duplicado (product, size, color) retorna 400 de forma controlada
     dup_var = client.post(
         "/api/catalog/variants/",
         {
@@ -120,7 +120,7 @@ def test_catalog_manager_image_and_variant_validations():
     )
     assert dup_var.status_code == status.HTTP_400_BAD_REQUEST
 
-    # Mismatched variant on image rejected
+    # Se rechaza una imagen con variante que no corresponde al producto
     bad_img = client.post(
         "/api/catalog/images/",
         {
@@ -133,7 +133,7 @@ def test_catalog_manager_image_and_variant_validations():
     )
     assert bad_img.status_code == status.HTTP_400_BAD_REQUEST
 
-    # Valid primary images: second primary unsets first
+    # Imágenes principales válidas: la segunda desmarca a la primera
     img1 = client.post(
         "/api/catalog/images/",
         {
@@ -160,7 +160,7 @@ def test_catalog_manager_image_and_variant_validations():
     assert ProductImage.objects.get(id=img1.data["id"]).is_primary is False
     assert ProductImage.objects.get(id=img2.data["id"]).is_primary is True
 
-    # Manager can deactivate and still retrieve inactive product
+    # El gestor puede desactivar y seguir consultando el producto inactivo
     deact = client.patch(
         f"/api/catalog/products/{product_a.slug}/",
         {"is_active": False},
@@ -169,6 +169,6 @@ def test_catalog_manager_image_and_variant_validations():
     assert deact.status_code == status.HTTP_200_OK
     assert client.get(f"/api/catalog/products/{product_a.slug}/").status_code == status.HTTP_200_OK
 
-    # Anonymous user cannot see inactive product
+    # El usuario anónimo no puede ver un producto inactivo
     anon = APIClient()
     assert anon.get(f"/api/catalog/products/{product_a.slug}/").status_code == status.HTTP_404_NOT_FOUND

@@ -11,10 +11,11 @@ class ProductFilter(django_filters.FilterSet):
     min_price = django_filters.NumberFilter(field_name="variants__price", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="variants__price", lookup_expr="lte")
     in_stock = django_filters.BooleanFilter(method="filter_in_stock")
+    is_active = django_filters.BooleanFilter(field_name="is_active")
 
     class Meta:
         model = Product
-        fields = ("category", "size", "color", "min_price", "max_price", "in_stock")
+        fields = ("category", "size", "color", "min_price", "max_price", "in_stock", "is_active")
 
     def filter_category(self, queryset, name, value):
         return queryset.filter(

@@ -29,12 +29,12 @@ def test_invalid_jwt_and_anonymous_cannot_hijack_authenticated_cart():
     user_cart = Cart.objects.create(user=user)
     add_item_to_cart(cart=user_cart, variant_id=var.id, quantity=2)
 
-    # Invalid JWT returns 401
+    # JWT inválido retorna 401
     bad_jwt_client = APIClient()
     bad_jwt_client.credentials(HTTP_AUTHORIZATION="Bearer invalid.token.here")
     assert bad_jwt_client.get("/api/auth/me/").status_code == status.HTTP_401_UNAUTHORIZED
 
-    # Anonymous user sending authenticated user's cart UUID gets a new empty anonymous cart
+    # Usuario anónimo que envía el UUID del carrito de un usuario autenticado recibe un carrito anónimo vacío nuevo
     anon = APIClient()
     res = anon.get("/api/cart/", HTTP_X_CART_ID=str(user_cart.id))
     assert res.status_code == status.HTTP_200_OK
@@ -96,14 +96,14 @@ def test_cross_order_payment_and_duplicate_checkout_prevented():
     client = APIClient()
     client.force_authenticate(user=user)
 
-    # First checkout succeeds; immediate repeat returns 400 (empty cart)
+    # El primer checkout tiene éxito; la repetición inmediata retorna 400 (carrito vacío)
     r1 = client.post("/api/orders/checkout/", {"shipping_address_id": str(addr.id)}, format="json")
     r2 = client.post("/api/orders/checkout/", {"shipping_address_id": str(addr.id)}, format="json")
     assert r1.status_code == status.HTTP_201_CREATED
     assert r2.status_code == status.HTTP_400_BAD_REQUEST
     assert Order.objects.filter(user=user).count() == 1
 
-    # Second order remains PENDING when first order's payment is approved
+    # La segunda orden permanece en PENDING cuando se aprueba el pago de la primera orden
     order_a = Order.objects.get(order_number=r1.data["order_number"])
     order_b = Order.objects.create(
         user=user,

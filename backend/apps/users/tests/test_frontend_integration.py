@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 def test_cors_preflight_allows_and_exposes_x_cart_id_for_allowed_origin():
     client = APIClient()
 
-    # Preflight OPTIONS from Vite dev origin
+    # Preflight OPTIONS desde el origen de desarrollo de Vite
     preflight = client.options(
         "/api/cart/items/",
         HTTP_ORIGIN="http://localhost:5173",
@@ -22,14 +22,14 @@ def test_cors_preflight_allows_and_exposes_x_cart_id_for_allowed_origin():
     assert "x-cart-id" in allowed_headers
     assert "authorization" in allowed_headers
 
-    # Actual GET /api/cart/ exposes X-Cart-ID header
+    # GET /api/cart/ real expone el encabezado X-Cart-ID
     res = client.get("/api/cart/", HTTP_ORIGIN="http://localhost:5173")
     assert res.status_code == status.HTTP_200_OK
     assert res["Access-Control-Allow-Origin"] == "http://localhost:5173"
     assert "X-Cart-ID" in res["Access-Control-Expose-Headers"]
     assert "X-Cart-ID" in res
 
-    # Disallowed origin does not receive Access-Control-Allow-Origin
+    # Origen no permitido no recibe Access-Control-Allow-Origin
     blocked = client.get("/api/cart/", HTTP_ORIGIN="https://evil.example.com")
     assert blocked.status_code == status.HTTP_200_OK
     assert "Access-Control-Allow-Origin" not in blocked

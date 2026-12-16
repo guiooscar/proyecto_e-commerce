@@ -4,11 +4,11 @@ from .models import InventoryMovement, ProductVariant
 
 
 class InventoryError(Exception):
-    """Base domain error for inventory operations."""
+    """Error base de dominio para operaciones de inventario."""
 
 
 class InsufficientStockError(InventoryError):
-    """Raised when an operation would result in negative variant stock."""
+    """Se lanza cuando una operación dejaría el stock de la variante en negativo."""
 
 
 @transaction.atomic
@@ -22,7 +22,7 @@ def adjust_variant_stock(
     reference: str = "",
     locked_variant: ProductVariant | None = None,
 ) -> InventoryMovement:
-    """Atomically update variant stock and record an InventoryMovement."""
+    """Actualiza atómicamente el stock de la variante y registra un InventoryMovement."""
     if quantity_delta == 0:
         raise InventoryError("La variación de cantidad debe ser distinta de 0.")
     if not reason or not reason.strip():

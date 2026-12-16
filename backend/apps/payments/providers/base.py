@@ -26,18 +26,18 @@ class WebhookEventData:
 
 
 class PaymentProvider(ABC):
-    """Abstract base interface for decoupled payment gateway providers."""
+    """Interfaz base abstracta para proveedores de pasarela de pago desacoplados."""
 
     name: str
 
     @abstractmethod
     def initiate_payment(self, *, payment, redirect_url: str = "") -> PaymentInitiationResult:
-        """Prepare or initiate a payment session for a backend-verified Payment."""
+        """Prepara o inicia una sesión de pago para un Payment verificado en backend."""
 
     @abstractmethod
     def verify_webhook(self, *, payload: dict, headers: dict) -> bool:
-        """Verify cryptographic authenticity of an incoming webhook notification."""
+        """Verifica la autenticidad criptográfica de una notificación webhook entrante."""
 
     @abstractmethod
     def parse_webhook(self, *, payload: dict, headers: dict) -> WebhookEventData:
-        """Normalize incoming webhook payload into WebhookEventData."""
+        """Normaliza el payload del webhook entrante en WebhookEventData."""

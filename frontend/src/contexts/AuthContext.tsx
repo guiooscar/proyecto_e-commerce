@@ -35,7 +35,7 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const PRIVATE_QUERY_ROOTS = new Set(["auth", "account", "orders", "payments", "cart"]);
+const PRIVATE_QUERY_ROOTS = new Set(["auth", "account", "orders", "payments", "cart", "admin"]);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();

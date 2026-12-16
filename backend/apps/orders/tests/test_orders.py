@@ -91,14 +91,14 @@ def test_checkout_insufficient_stock_rolls_back_and_blocks_other_user_address():
     cart_a = Cart.objects.create(user=user_a)
     add_item_to_cart(cart=cart_a, variant_id=variant.id, quantity=3)
 
-    # Simulate stock reduced by another buyer before checkout
+    # Simular reducción de stock por otro comprador antes del checkout
     variant.stock = 1
     variant.save(update_fields=["stock"])
 
     client = APIClient()
     client.force_authenticate(user=user_a)
 
-    # Cannot use user_b's address
+    # No puede usar la dirección de user_b
     wrong_addr = client.post(
         "/api/orders/checkout/",
         {"shipping_address_id": str(addr_b.id)},
@@ -106,7 +106,7 @@ def test_checkout_insufficient_stock_rolls_back_and_blocks_other_user_address():
     )
     assert wrong_addr.status_code == status.HTTP_404_NOT_FOUND
 
-    # Insufficient stock returns 400 and does not create order or deduct stock
+    # Stock insuficiente retorna 400 y no crea la orden ni descuenta stock
     res_fail = client.post(
         "/api/orders/checkout/",
         {"shipping_address_id": str(addr_a.id)},

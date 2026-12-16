@@ -1,7 +1,7 @@
-import { ArrowRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import type { Cart } from "../../types/cart.types";
 import { formatCurrency } from "../../utils/formatters";
+import { LinkButton } from "../ui/Button";
 
 interface CartSummaryProps {
   cart: Cart;
@@ -36,14 +36,21 @@ export function CartSummary({ cart }: CartSummaryProps) {
       </dl>
 
       <div className="mt-8 space-y-3">
-        <Link to="/checkout" className="atelier-btn-primary w-full">
+        <LinkButton to="/checkout" variant="primary" fullWidth>
           Finalizar compra
           <ArrowRight className="h-4 w-4" />
-        </Link>
-        <Link to="/catalog" className="atelier-btn-secondary w-full">
+        </LinkButton>
+        <LinkButton to="/catalog" variant="secondary" fullWidth>
           Continuar comprando
-        </Link>
+        </LinkButton>
       </div>
+
+      <p className="mt-6 flex items-start gap-2 border-t border-atelier-border pt-5 text-[11px] leading-5 text-atelier-muted">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-atelier-black stroke-[1.6]" />
+        <span>
+          Pago seguro con tarjeta, PSE o Nequi vía Wompi. Cambios y devoluciones dentro de 30 días.
+        </span>
+      </p>
     </aside>
   );
 }

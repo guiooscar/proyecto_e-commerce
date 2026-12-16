@@ -51,7 +51,7 @@ def test_address_crud_and_historical_order_snapshot_immutability():
     assert order_res.status_code == status.HTTP_201_CREATED
     order_number = order_res.data["order_number"]
 
-    # Edit and then delete the saved address
+    # Editar y luego eliminar la dirección guardada
     patch_res = client.patch(
         f"/api/orders/addresses/{addr_id}/",
         {"street_address": "Carrera 50 #99-10", "city": "Medellín"},
@@ -62,7 +62,7 @@ def test_address_crud_and_historical_order_snapshot_immutability():
     assert del_res.status_code == status.HTTP_204_NO_CONTENT
     assert ShippingAddress.objects.filter(id=addr_id).count() == 0
 
-    # Order retains original historical address snapshot
+    # La orden conserva la instantánea histórica de la dirección original
     detail = client.get(f"/api/orders/{order_number}/")
     assert detail.status_code == status.HTTP_200_OK
     assert detail.data["shipping_street_address"] == "Calle 80 #15-20"
@@ -105,7 +105,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
     var.refresh_from_db()
     assert var.stock == 3
 
-    # Customer B cannot see or cancel Customer A's order
+    # El Cliente B no puede ver ni cancelar la orden del Cliente A
     client_b = APIClient()
     client_b.force_authenticate(user=customer_b)
     assert client_b.get(f"/api/orders/{order_number}/").status_code == status.HTTP_404_NOT_FOUND
@@ -115,10 +115,10 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
         ).status_code
         == status.HTTP_404_NOT_FOUND
     )
-    # Customer cannot access admin orders endpoint
+    # Un cliente no puede acceder al endpoint administrativo de órdenes
     assert client_a.get("/api/orders/admin/").status_code == status.HTTP_403_FORBIDDEN
 
-    # Pay order via FakePaymentProvider webhook
+    # Pagar la orden mediante el webhook de FakePaymentProvider
     init_pay = client_a.post(
         "/api/payments/initiate/",
         {"order_number": order_number, "provider": "fake"},
@@ -146,7 +146,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
     mgr_client = APIClient()
     mgr_client.force_authenticate(user=order_mgr)
 
-    # Invalid transition: PAID -> DELIVERED directly is blocked
+    # Transición inválida: PAID -> DELIVERED directo está bloqueado
     bad_trans = mgr_client.post(
         f"/api/orders/admin/{order_number}/transition/",
         {"status": Order.Status.DELIVERED},
@@ -154,7 +154,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
     )
     assert bad_trans.status_code == status.HTTP_400_BAD_REQUEST
 
-    # Valid transition PAID -> PROCESSING
+    # Transición válida PAID -> PROCESSING
     assert (
         mgr_client.post(
             f"/api/orders/admin/{order_number}/transition/",
@@ -164,7 +164,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
         == status.HTTP_200_OK
     )
 
-    # Register shipment & tracking event
+    # Registrar envío y evento de seguimiento
     ship_res = mgr_client.post(
         f"/api/orders/admin/{order_number}/shipment/",
         {
@@ -187,7 +187,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
     )
     assert evt_res.status_code == status.HTTP_201_CREATED
 
-    # Customer sees shipment + status_history in order detail and filtered history
+    # El cliente ve el envío + status_history en el detalle y el historial filtrado
     cust_detail = client_a.get(f"/api/orders/{order_number}/")
     assert cust_detail.data["shipment"]["tracking_number"] == "SER-998877"
     assert len(cust_detail.data["shipment"]["events"]) == 2
@@ -197,7 +197,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
     assert hist_res.status_code == status.HTTP_200_OK
     assert hist_res.data["count"] == 1
 
-    # Admin cancels PROCESSING order -> stock restored once & RefundRequest created
+    # El admin cancela la orden PROCESSING -> stock restituido una sola vez y RefundRequest creado
     cancel_res = mgr_client.post(
         f"/api/orders/admin/{order_number}/cancel/",
         {"reason": "Cliente solicitó cancelación antes de despacho"},
@@ -217,7 +217,7 @@ def test_order_history_isolation_transitions_shipment_and_refund_flow():
         order__order_number=order_number, status=RefundRequest.Status.REQUESTED
     ).count() == 1
 
-    # Confirm refund -> order becomes REFUNDED
+    # Confirmar reembolso -> la orden pasa a REFUNDED
     ref_res = mgr_client.post(
         f"/api/orders/admin/{order_number}/refund-confirm/",
         {"resolution_notes": "Reembolso aprobado manualmente"},

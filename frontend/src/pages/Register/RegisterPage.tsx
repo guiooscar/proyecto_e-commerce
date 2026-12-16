@@ -1,8 +1,10 @@
-import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
+import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../hooks/useAuth";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import type { ApiError } from "../../types/api.types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,6 +18,7 @@ interface FieldErrors {
 }
 
 export function RegisterPage() {
+  useDocumentTitle("Crear cuenta");
   const { register, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -228,7 +231,11 @@ export function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby="reg-password-rules"
+                aria-describedby={
+                  fieldErrors.password
+                    ? "reg-password-error reg-password-rules"
+                    : "reg-password-rules"
+                }
                 className={`atelier-input pr-11 ${fieldErrors.password ? "atelier-input-error" : ""}`}
                 placeholder="Mínimo 8 caracteres"
                 disabled={submitting}
@@ -243,7 +250,9 @@ export function RegisterPage() {
               </button>
             </div>
             {fieldErrors.password && (
-              <p className="mt-1.5 text-xs text-atelier-error-text">{fieldErrors.password}</p>
+              <p id="reg-password-error" className="mt-1.5 text-xs text-atelier-error-text">
+                {fieldErrors.password}
+              </p>
             )}
             <ul id="reg-password-rules" className="mt-2.5 space-y-1 text-[11px] text-atelier-muted">
               <li className={`flex items-center gap-1.5 ${hasMinLength ? "text-atelier-success-text" : ""}`}>
@@ -264,18 +273,28 @@ export function RegisterPage() {
             >
               Confirmar contraseña
             </label>
-            <input
-              id="reg-password-confirm"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={passwordConfirm}
-              onChange={(e) => setPasswordConfirm(e.target.value)}
-              aria-invalid={Boolean(fieldErrors.passwordConfirm)}
-              aria-describedby={fieldErrors.passwordConfirm ? "reg-confirm-error" : undefined}
-              className={`atelier-input mt-2 ${fieldErrors.passwordConfirm ? "atelier-input-error" : ""}`}
-              placeholder="Repite tu contraseña"
-              disabled={submitting}
-            />
+            <div className="relative mt-2">
+              <input
+                id="reg-password-confirm"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={passwordConfirm}
+                onChange={(e) => setPasswordConfirm(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.passwordConfirm)}
+                aria-describedby={fieldErrors.passwordConfirm ? "reg-confirm-error" : undefined}
+                className={`atelier-input pr-11 ${fieldErrors.passwordConfirm ? "atelier-input-error" : ""}`}
+                placeholder="Repite tu contraseña"
+                disabled={submitting}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-atelier-muted hover:text-atelier-black"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {fieldErrors.passwordConfirm ? (
               <p id="reg-confirm-error" className="mt-1.5 text-xs text-atelier-error-text">
                 {fieldErrors.passwordConfirm}
@@ -287,20 +306,15 @@ export function RegisterPage() {
             ) : null}
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className="atelier-btn-primary w-full"
+            variant="primary"
+            fullWidth
+            loading={submitting}
+            loadingText="Creando cuenta..."
           >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Creando cuenta...
-              </>
-            ) : (
-              "Crear cuenta"
-            )}
-          </button>
+            Crear cuenta
+          </Button>
         </form>
 
         <div className="mt-8 border-t border-atelier-border pt-6 text-center text-xs text-atelier-muted">

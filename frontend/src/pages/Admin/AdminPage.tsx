@@ -1,11 +1,9 @@
-import { PendingPageNotice } from "../../components/common/StatusFeedback";
+import { AdminLayout } from "../../components/admin/AdminLayout";
 
+/**
+ * Punto de entrada del módulo administrativo.
+ * La navegación interna se gestiona mediante rutas anidadas en AppRouter.tsx.
+ */
 export function AdminPage() {
-  return (
-    <PendingPageNotice
-      title="Panel administrativo"
-      description="La gestión de catálogo, inventario y pedidos administrativos (/api/orders/admin/) se implementará en la fase administrativa."
-      phase="Fase Administrativa"
-    />
-  );
+  return <AdminLayout />;
 }

@@ -8,14 +8,28 @@ import {
 } from "../../components/common/StatusFeedback";
 import { ProductGrid } from "../../components/products/ProductGrid";
 import { useCategories, useProducts } from "../../hooks/useCatalog";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import type { ApiError } from "../../types/api.types";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "UNICA"] as const;
+const COLORS = [
+  "Negro",
+  "Blanco",
+  "Beige",
+  "Crudo",
+  "Gris",
+  "Azul",
+  "Marrón",
+  "Camel",
+  "Verde",
+] as const;
 const PAGE_SIZE = 20;
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useDocumentTitle("Catálogo");
 
   const category = searchParams.get("category") ?? "";
   const size = searchParams.get("size") ?? "";
@@ -29,17 +43,12 @@ export function CatalogPage() {
 
   // Estados locales con debounce (350ms) para evitar peticiones por cada tecla
   const [searchInput, setSearchInput] = useState(searchParam);
-  const [colorInput, setColorInput] = useState(colorParam);
   const [minPriceInput, setMinPriceInput] = useState(minPriceParam);
   const [maxPriceInput, setMaxPriceInput] = useState(maxPriceParam);
 
   useEffect(() => {
     setSearchInput(searchParam);
   }, [searchParam]);
-
-  useEffect(() => {
-    setColorInput(colorParam);
-  }, [colorParam]);
 
   useEffect(() => {
     setMinPriceInput(minPriceParam);
@@ -68,7 +77,6 @@ export function CatalogPage() {
       };
 
       syncField("search", searchInput);
-      syncField("color", colorInput);
       syncField("min_price", minPriceInput);
       syncField("max_price", maxPriceInput);
 
@@ -79,7 +87,7 @@ export function CatalogPage() {
     }, 350);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, colorInput, minPriceInput, maxPriceInput, searchParams, setSearchParams]);
+  }, [searchInput, minPriceInput, maxPriceInput, searchParams, setSearchParams]);
 
   const categoriesQuery = useCategories();
   const productsQuery = useProducts({
@@ -109,7 +117,6 @@ export function CatalogPage() {
 
   const clearFilters = () => {
     setSearchInput("");
-    setColorInput("");
     setMinPriceInput("");
     setMaxPriceInput("");
     setSearchParams({});
@@ -120,15 +127,85 @@ export function CatalogPage() {
   const totalCount = productsQuery.data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
-  const activeFilterCount = [
-    category,
-    size,
-    colorParam,
-    minPriceParam,
-    maxPriceParam,
-    searchParam,
-    inStock ? "true" : "",
-  ].filter(Boolean).length;
+  const activeCategoryName =
+    categories.find((c) => c.slug === category)?.name ?? category;
+
+  const activeChips: { key: string; label: string; onRemove: () => void }[] = [
+    ...(category
+      ? [
+          {
+            key: "category",
+            label: `Categoría: ${activeCategoryName}`,
+            onRemove: () => updateParam("category", ""),
+          },
+        ]
+      : []),
+    ...(size
+      ? [
+          {
+            key: "size",
+            label: `Talla: ${size}`,
+            onRemove: () => updateParam("size", ""),
+          },
+        ]
+      : []),
+    ...(colorParam
+      ? [
+          {
+            key: "color",
+            label: `Color: ${colorParam}`,
+            onRemove: () => updateParam("color", ""),
+          },
+        ]
+      : []),
+    ...(minPriceParam
+      ? [
+          {
+            key: "min_price",
+            label: `Mín: $${Number(minPriceParam).toLocaleString("es-CO")}`,
+            onRemove: () => {
+              setMinPriceInput("");
+              updateParam("min_price", "");
+            },
+          },
+        ]
+      : []),
+    ...(maxPriceParam
+      ? [
+          {
+            key: "max_price",
+            label: `Máx: $${Number(maxPriceParam).toLocaleString("es-CO")}`,
+            onRemove: () => {
+              setMaxPriceInput("");
+              updateParam("max_price", "");
+            },
+          },
+        ]
+      : []),
+    ...(searchParam
+      ? [
+          {
+            key: "search",
+            label: `Búsqueda: "${searchParam}"`,
+            onRemove: () => {
+              setSearchInput("");
+              updateParam("search", "");
+            },
+          },
+        ]
+      : []),
+    ...(inStock
+      ? [
+          {
+            key: "in_stock",
+            label: "Solo disponibles",
+            onRemove: () => updateParam("in_stock", ""),
+          },
+        ]
+      : []),
+  ];
+
+  const activeFilterCount = activeChips.length;
 
   return (
     <div className="atelier-container py-10 sm:py-16">
@@ -153,7 +230,7 @@ export function CatalogPage() {
       {/* Pills de categorías (scroll horizontal en móvil) */}
       {categories.length > 0 && (
         <div
-          className="mt-6 flex items-center gap-2 overflow-x-auto pb-2"
+          className="atelier-no-scrollbar mt-6 flex items-center gap-2 overflow-x-auto pb-2"
           role="group"
           aria-label="Filtrar por categoría"
         >
@@ -218,8 +295,8 @@ export function CatalogPage() {
           mobileFiltersOpen ? "block" : "hidden lg:block"
         }`}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="relative hidden lg:col-span-3 lg:block">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 xl:grid-cols-12">
+          <div className="relative hidden lg:col-span-2 lg:block xl:col-span-3">
             <label htmlFor="catalog-search" className="sr-only">
               Buscar productos
             </label>
@@ -229,12 +306,12 @@ export function CatalogPage() {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Buscar nombre, descripción o SKU"
+              placeholder="Buscar prenda o SKU..."
               className="atelier-input pl-10"
             />
           </div>
 
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1 xl:col-span-2">
             <label htmlFor="catalog-size" className="sr-only">
               Filtrar por talla
             </label>
@@ -253,21 +330,26 @@ export function CatalogPage() {
             </select>
           </div>
 
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1 xl:col-span-2">
             <label htmlFor="catalog-color" className="sr-only">
               Filtrar por color
             </label>
-            <input
+            <select
               id="catalog-color"
-              type="text"
-              value={colorInput}
-              onChange={(e) => setColorInput(e.target.value)}
-              placeholder="Color (ej. Negro)"
+              value={colorParam}
+              onChange={(e) => updateParam("color", e.target.value)}
               className="atelier-input"
-            />
+            >
+              <option value="">Color: Todos</option>
+              {COLORS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 lg:col-span-3">
+          <div className="grid grid-cols-2 gap-2 lg:col-span-1 xl:col-span-3">
             <div>
               <label htmlFor="catalog-min-price" className="sr-only">
                 Precio mínimo
@@ -300,7 +382,7 @@ export function CatalogPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1 xl:col-span-2">
             <label htmlFor="catalog-ordering" className="sr-only">
               Ordenar por
             </label>
@@ -342,8 +424,30 @@ export function CatalogPage() {
         </div>
       </div>
 
+      {/* Chips removibles de filtros activos */}
+      {activeChips.length > 0 && (
+        <div
+          className="mt-4 flex flex-wrap items-center gap-2"
+          aria-label="Filtros activos"
+        >
+          {activeChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={chip.onRemove}
+              aria-label={`Quitar filtro ${chip.label}`}
+              className="inline-flex min-h-8 items-center gap-1.5 border border-atelier-border bg-atelier-surface px-3 py-1 text-xs text-atelier-black transition-colors hover:border-atelier-black"
+            >
+              <span>{chip.label}</span>
+              <X className="h-3 w-3 text-atelier-muted" />
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Cuadrícula de productos */}
-      <div className="mt-10">
+      <div className="mt-8 sm:mt-10">
+        <h2 className="sr-only">Listado de productos</h2>
         {productsQuery.isLoading ? (
           <ProductGridSkeleton count={8} />
         ) : productsQuery.isError ? (
@@ -362,6 +466,8 @@ export function CatalogPage() {
                 ? "Prueba ajustando o limpiando los filtros para descubrir más opciones."
                 : "Aún no hay productos activos registrados en la tienda."
             }
+            actionLabel={activeFilterCount > 0 ? "Limpiar filtros" : undefined}
+            onAction={activeFilterCount > 0 ? clearFilters : undefined}
           />
         ) : (
           <>
