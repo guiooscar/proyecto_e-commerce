@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.cart",
     "apps.orders",
     "apps.payments",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -142,6 +143,12 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API REST escalable para tienda de ropa con Django, DRF y MySQL.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "OrderStatusEnum": "apps.orders.models.Order.Status",
+        "ShipmentStatusEnum": "apps.orders.models.Shipment.Status",
+        "RefundStatusEnum": "apps.orders.models.RefundRequest.Status",
+        "PaymentStatusEnum": "apps.payments.models.Payment.Status",
+    },
 }
 
 # Payments configuration (credentials via environment variables)
@@ -156,3 +163,14 @@ WOMPI_BASE_URL = os.getenv("WOMPI_BASE_URL", "https://sandbox.wompi.co/v1")
 WOMPI_CHECKOUT_URL = os.getenv("WOMPI_CHECKOUT_URL", "https://checkout.wompi.co/p/")
 
 FAKE_PAYMENT_WEBHOOK_SECRET = os.getenv("FAKE_PAYMENT_WEBHOOK_SECRET", "")
+
+# Email notifications configuration
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@ecommerce.local")

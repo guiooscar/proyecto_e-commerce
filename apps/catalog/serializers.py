@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .models import Category, Product, ProductImage, ProductVariant
+from .models import Category, InventoryMovement, Product, ProductImage, ProductVariant
 
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
@@ -125,3 +125,56 @@ class ProductSerializer(serializers.ModelSerializer):
         if value <= Decimal("0.00"):
             raise serializers.ValidationError("El precio base debe ser mayor a 0.")
         return value
+
+
+class InventoryMovementSerializer(serializers.ModelSerializer):
+    sku = serializers.CharField(source="variant.sku", read_only=True)
+    created_by_email = serializers.EmailField(source="created_by.email", read_only=True)
+
+    class Meta:
+        model = InventoryMovement
+        fields = (
+            "id",
+            "variant",
+            "sku",
+            "movement_type",
+            "quantity_delta",
+            "previous_stock",
+            "new_stock",
+            "reason",
+            "reference",
+            "created_by",
+            "created_by_email",
+            "created_at",
+        )
+
+
+class InventoryAdjustmentInputSerializer(serializers.Serializer):
+    MANUAL_TYPES = (
+        (InventoryMovement.MovementType.IN, "Entrada"),
+        (InventoryMovement.MovementType.OUT, "Salida"),
+        (InventoryMovement.MovementType.ADJUSTMENT, "Ajuste manual"),
+    )
+
+    variant_id = serializers.UUIDField()
+    movement_type = serializers.ChoiceField(choices=MANUAL_TYPES)
+    quantity_delta = serializers.IntegerField()
+    reason = serializers.CharField(max_length=255)
+    reference = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        mtype = attrs["movement_type"]
+        delta = attrs["quantity_delta"]
+        if delta == 0:
+            raise serializers.ValidationError({"quantity_delta": "Debe ser distinto de 0."})
+        if mtype == InventoryMovement.MovementType.IN and delta < 0:
+            raise serializers.ValidationError(
+                {"quantity_delta": "Una entrada debe tener variación positiva."}
+            )
+        if mtype == InventoryMovement.MovementType.OUT and delta > 0:
+            raise serializers.ValidationError(
+                {"quantity_delta": "Una salida debe tener variación negativa."}
+            )
+        if not attrs["reason"].strip():
+            raise serializers.ValidationError({"reason": "El motivo es obligatorio."})
+        return attrs

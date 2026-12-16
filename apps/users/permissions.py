@@ -24,6 +24,9 @@ class HasDjangoPermission(permissions.BasePermission):
     def __init__(self, perm_codename: str):
         self.perm_codename = perm_codename
 
+    def __call__(self):
+        return self
+
     def has_permission(self, request, view):
         return bool(
             request.user
@@ -37,6 +40,9 @@ class IsInGroup(permissions.BasePermission):
 
     def __init__(self, *group_names: str):
         self.group_names = set(group_names)
+
+    def __call__(self):
+        return self
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:

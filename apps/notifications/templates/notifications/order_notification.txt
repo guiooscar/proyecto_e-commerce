@@ -1,0 +1,16 @@
+Hola {{ order.shipping_recipient_name }},
+
+{{ headline }}
+
+Número de pedido: {{ order.order_number }}
+Estado actual: {{ order.get_status_display }}
+Total: ${{ order.total_amount }} COP
+
+{% if shipment and shipment.tracking_number %}Seguimiento de envío:
+Transportadora: {{ shipment.carrier }}
+Número de guía: {{ shipment.tracking_number }}
+{% endif %}
+Productos:
+{% for item in order.items.all %}- {{ item.quantity }}x {{ item.product_name }} ({{ item.size }} - {{ item.color }}) - ${{ item.subtotal }}
+{% endfor %}
+Gracias por comprar con nosotros.

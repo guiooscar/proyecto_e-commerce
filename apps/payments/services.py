@@ -4,7 +4,9 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.orders.models import Order
+from apps.notifications.models import NotificationLog
+from apps.notifications.services import send_order_notification
+from apps.orders.models import Order, OrderStatusHistory
 
 from .models import Payment, PaymentWebhookEvent
 from .providers import UnsupportedProviderError, get_payment_provider
@@ -151,6 +153,16 @@ def process_payment_webhook(
     if event.status == Payment.Status.APPROVED and payment.order.status == Order.Status.PENDING:
         payment.order.status = Order.Status.PAID
         payment.order.save(update_fields=["status", "updated_at"])
+        OrderStatusHistory.objects.create(
+            order=payment.order,
+            previous_status=Order.Status.PENDING,
+            new_status=Order.Status.PAID,
+            reason=f"Pago confirmado vía {provider.name} ({payment.reference})",
+        )
+        send_order_notification(
+            order=payment.order,
+            event_type=NotificationLog.EventType.PAYMENT_CONFIRMED,
+        )
 
     webhook_event.payment = payment
     webhook_event.save(update_fields=["payment"])

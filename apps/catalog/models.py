@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
@@ -139,3 +140,46 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f"Imagen de {self.product.name}"
+
+
+class InventoryMovement(models.Model):
+    class MovementType(models.TextChoices):
+        IN = "IN", "Entrada"
+        OUT = "OUT", "Salida"
+        ADJUSTMENT = "ADJUSTMENT", "Ajuste manual"
+        ORDER_DEDUCTION = "ORDER_DEDUCTION", "Descuento por pedido"
+        ORDER_RELEASE = "ORDER_RELEASE", "Restitución por cancelación"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    variant = models.ForeignKey(
+        ProductVariant,
+        on_delete=models.PROTECT,
+        related_name="inventory_movements",
+        verbose_name="variante",
+    )
+    movement_type = models.CharField(
+        "tipo de movimiento", max_length=24, choices=MovementType.choices, db_index=True
+    )
+    quantity_delta = models.IntegerField("variación de cantidad")
+    previous_stock = models.PositiveIntegerField("stock anterior")
+    new_stock = models.PositiveIntegerField("stock nuevo")
+    reason = models.CharField("motivo", max_length=255)
+    reference = models.CharField("referencia", max_length=64, blank=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inventory_movements",
+        verbose_name="usuario responsable",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "movimiento de inventario"
+        verbose_name_plural = "movimientos de inventario"
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        sign = "+" if self.quantity_delta >= 0 else ""
+        return f"{self.variant.sku} ({sign}{self.quantity_delta}) -> {self.new_stock}"

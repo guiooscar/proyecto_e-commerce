@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>{{ subject }}</title></head>
+<body style="font-family: Arial, sans-serif; color: #222; line-height: 1.5;">
+  <h2>{{ headline }}</h2>
+  <p>Hola <strong>{{ order.shipping_recipient_name }}</strong>,</p>
+  <p>Tu pedido <strong>{{ order.order_number }}</strong> ahora se encuentra en estado: <strong>{{ order.get_status_display }}</strong>.</p>
+  {% if shipment and shipment.tracking_number %}
+  <div style="padding: 10px; background: #f5f5f5; border-radius: 6px; margin: 12px 0;">
+    <strong>Datos de envío:</strong><br>
+    Transportadora: {{ shipment.carrier }}<br>
+    Guía: {{ shipment.tracking_number }}
+  </div>
+  {% endif %}
+  <table style="border-collapse: collapse; width: 100%; max-width: 600px;">
+    <thead>
+      <tr style="background: #eee;">
+        <th style="text-align: left; padding: 6px;">Producto</th>
+        <th style="text-align: right; padding: 6px;">Cant.</th>
+        <th style="text-align: right; padding: 6px;">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in order.items.all %}
+      <tr>
+        <td style="padding: 6px; border-bottom: 1px solid #eee;">{{ item.product_name }} ({{ item.size }} / {{ item.color }})</td>
+        <td style="text-align: right; padding: 6px; border-bottom: 1px solid #eee;">{{ item.quantity }}</td>
+        <td style="text-align: right; padding: 6px; border-bottom: 1px solid #eee;">${{ item.subtotal }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p><strong>Total: ${{ order.total_amount }} COP</strong></p>
+</body>
+</html>

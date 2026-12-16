@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Product, ProductImage, ProductVariant
+from .models import Category, InventoryMovement, Product, ProductImage, ProductVariant
 
 
 class ProductVariantInline(admin.TabularInline):
@@ -42,3 +42,30 @@ class ProductImageAdmin(admin.ModelAdmin):
     list_display = ("product", "variant", "is_primary", "order")
     list_filter = ("is_primary",)
     search_fields = ("product__name", "variant__sku")
+
+
+@admin.register(InventoryMovement)
+class InventoryMovementAdmin(admin.ModelAdmin):
+    list_display = (
+        "variant",
+        "movement_type",
+        "quantity_delta",
+        "previous_stock",
+        "new_stock",
+        "reference",
+        "created_by",
+        "created_at",
+    )
+    list_filter = ("movement_type", "created_at")
+    search_fields = ("variant__sku", "reason", "reference")
+    readonly_fields = (
+        "variant",
+        "movement_type",
+        "quantity_delta",
+        "previous_stock",
+        "new_stock",
+        "reason",
+        "reference",
+        "created_by",
+        "created_at",
+    )

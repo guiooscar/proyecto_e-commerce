@@ -1,15 +1,21 @@
-from rest_framework import viewsets
+from drf_spectacular.utils import extend_schema
+from rest_framework import status, viewsets
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from apps.users.permissions import DjangoModelPermissionsOrAnonReadOnly
+from apps.users.permissions import DjangoModelPermissionsOrAnonReadOnly, IsInGroup
 
 from .filters import ProductFilter
-from .models import Category, Product, ProductImage, ProductVariant
+from .models import Category, InventoryMovement, Product, ProductImage, ProductVariant
 from .serializers import (
     CategorySerializer,
+    InventoryAdjustmentInputSerializer,
+    InventoryMovementSerializer,
     ProductImageSerializer,
     ProductSerializer,
     ProductVariantSerializer,
 )
+from .services import InsufficientStockError, InventoryError, adjust_variant_stock
 
 
 def _can_manage_catalog(user) -> bool:
@@ -76,3 +82,41 @@ class ProductImageViewSet(viewsets.ModelViewSet):
         if not _can_manage_catalog(self.request.user):
             qs = qs.filter(product__is_active=True)
         return qs
+
+
+class InventoryMovementViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = InventoryMovementSerializer
+    permission_classes = (IsInGroup("Admin", "CatalogManager"),)
+    filterset_fields = ("variant", "movement_type", "reference")
+    search_fields = ("variant__sku", "reason", "reference")
+    ordering_fields = ("created_at",)
+
+    def get_queryset(self):
+        return InventoryMovement.objects.select_related("variant", "created_by")
+
+
+class InventoryAdjustView(APIView):
+    permission_classes = (IsInGroup("Admin", "CatalogManager"),)
+    serializer_class = InventoryAdjustmentInputSerializer
+
+    @extend_schema(
+        request=InventoryAdjustmentInputSerializer,
+        responses={201: InventoryMovementSerializer},
+    )
+    def post(self, request):
+        serializer = InventoryAdjustmentInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            movement = adjust_variant_stock(
+                variant_id=serializer.validated_data["variant_id"],
+                movement_type=serializer.validated_data["movement_type"],
+                quantity_delta=serializer.validated_data["quantity_delta"],
+                reason=serializer.validated_data["reason"],
+                reference=serializer.validated_data.get("reference", ""),
+                user=request.user,
+            )
+        except (InsufficientStockError, InventoryError) as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(InventoryMovementSerializer(movement).data, status=status.HTTP_201_CREATED)

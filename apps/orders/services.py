@@ -1,11 +1,24 @@
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.cart.models import Cart
-from apps.catalog.models import ProductVariant
+from apps.catalog.models import InventoryMovement, ProductVariant
+from apps.catalog.services import adjust_variant_stock
+from apps.notifications.models import NotificationLog
+from apps.notifications.services import send_order_notification
+from apps.payments.models import Payment
 
-from .models import Order, OrderItem, ShippingAddress
+from .models import (
+    Order,
+    OrderItem,
+    OrderStatusHistory,
+    RefundRequest,
+    Shipment,
+    ShipmentEvent,
+    ShippingAddress,
+)
 
 
 class OrderServiceError(Exception):
@@ -24,6 +37,33 @@ class InsufficientStockError(OrderServiceError):
     """Raised when a variant lacks sufficient stock or is inactive at checkout."""
 
 
+class InvalidOrderTransitionError(OrderServiceError):
+    """Raised when an order status transition is not allowed."""
+
+
+class OrderNotFoundError(OrderServiceError):
+    """Raised when an order cannot be found."""
+
+
+ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    Order.Status.PENDING: {Order.Status.PAID, Order.Status.CANCELLED},
+    Order.Status.PAID: {Order.Status.PROCESSING, Order.Status.CANCELLED},
+    Order.Status.PROCESSING: {Order.Status.SHIPPED, Order.Status.CANCELLED},
+    Order.Status.SHIPPED: {Order.Status.DELIVERED},
+    Order.Status.DELIVERED: set(),
+    Order.Status.CANCELLED: {Order.Status.REFUNDED},
+    Order.Status.REFUNDED: set(),
+}
+
+STATUS_NOTIFICATION_MAP: dict[str, str] = {
+    Order.Status.PAID: NotificationLog.EventType.PAYMENT_CONFIRMED,
+    Order.Status.PROCESSING: NotificationLog.EventType.ORDER_PROCESSING,
+    Order.Status.SHIPPED: NotificationLog.EventType.ORDER_SHIPPED,
+    Order.Status.DELIVERED: NotificationLog.EventType.ORDER_DELIVERED,
+    Order.Status.CANCELLED: NotificationLog.EventType.ORDER_CANCELLED,
+}
+
+
 @transaction.atomic
 def create_order_from_cart(
     *,
@@ -32,7 +72,7 @@ def create_order_from_cart(
     notes: str = "",
     shipping_cost: Decimal = Decimal("0.00"),
 ) -> Order:
-    """Convert the user's cart into an Order and safely deduct variant stock."""
+    """Convert the user's cart into an Order, deduct stock with audit log, and notify."""
     address = ShippingAddress.objects.filter(id=shipping_address_id, user=user).first()
     if not address:
         raise InvalidShippingAddressError(
@@ -74,9 +114,6 @@ def create_order_from_cart(
         line_subtotal = (variant.price * item.quantity).quantize(Decimal("0.01"))
         subtotal += line_subtotal
 
-        variant.stock -= item.quantity
-        variant.save(update_fields=["stock", "updated_at"])
-
         order_items_data.append(
             {
                 "variant": variant,
@@ -106,11 +143,313 @@ def create_order_from_cart(
         notes=notes,
     )
 
+    for data in order_items_data:
+        adjust_variant_stock(
+            variant_id=data["variant"].id,
+            movement_type=InventoryMovement.MovementType.ORDER_DEDUCTION,
+            quantity_delta=-data["quantity"],
+            reason=f"Descuento por pedido {order.order_number}",
+            reference=order.order_number,
+            user=user,
+            locked_variant=data["variant"],
+        )
+
     OrderItem.objects.bulk_create(
         [OrderItem(order=order, **data) for data in order_items_data]
+    )
+    OrderStatusHistory.objects.create(
+        order=order,
+        previous_status="",
+        new_status=Order.Status.PENDING,
+        changed_by=user,
+        reason="Pedido creado desde carrito",
     )
 
     cart.items.all().delete()
     cart.save(update_fields=["updated_at"])
 
-    return Order.objects.prefetch_related("items").get(pk=order.pk)
+    order = Order.objects.prefetch_related("items", "status_history", "refund_requests").get(
+        pk=order.pk
+    )
+    send_order_notification(
+        order=order, event_type=NotificationLog.EventType.ORDER_CREATED
+    )
+    return order
+
+
+def _restore_order_stock(*, order: Order, actor, reason: str) -> None:
+    if order.stock_restored:
+        return
+    items = list(order.items.select_related("variant").order_by("variant_id"))
+    variant_ids = [item.variant_id for item in items]
+    locked_variants = {
+        v.id: v
+        for v in ProductVariant.objects.select_for_update()
+        .filter(id__in=variant_ids)
+        .order_by("id")
+    }
+    for item in items:
+        adjust_variant_stock(
+            variant_id=item.variant_id,
+            movement_type=InventoryMovement.MovementType.ORDER_RELEASE,
+            quantity_delta=item.quantity,
+            reason=f"Restitución por cancelación {order.order_number}: {reason}",
+            reference=order.order_number,
+            user=actor,
+            locked_variant=locked_variants.get(item.variant_id),
+        )
+    order.stock_restored = True
+    order.save(update_fields=["stock_restored", "updated_at"])
+
+
+@transaction.atomic
+def transition_order_status(
+    *, order_number: str, new_status: str, actor=None, reason: str = ""
+) -> Order:
+    """Apply a controlled status transition and log OrderStatusHistory."""
+    order = Order.objects.select_for_update().filter(order_number=order_number).first()
+    if not order:
+        raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
+
+    if new_status == Order.Status.CANCELLED:
+        return cancel_order(
+            order_number=order_number,
+            actor=actor,
+            reason=reason or "Cancelación administrativa",
+            is_admin=True,
+        )
+
+    allowed = ALLOWED_TRANSITIONS.get(order.status, set())
+    if new_status not in allowed:
+        raise InvalidOrderTransitionError(
+            f"Transición no permitida de '{order.status}' a '{new_status}'."
+        )
+
+    previous = order.status
+    order.status = new_status
+    order.save(update_fields=["status", "updated_at"])
+
+    OrderStatusHistory.objects.create(
+        order=order,
+        previous_status=previous,
+        new_status=new_status,
+        changed_by=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+        reason=reason,
+    )
+
+    order = Order.objects.prefetch_related("items", "status_history", "refund_requests").get(
+        pk=order.pk
+    )
+    event_type = STATUS_NOTIFICATION_MAP.get(new_status)
+    if event_type:
+        send_order_notification(order=order, event_type=event_type)
+    return order
+
+
+@transaction.atomic
+def cancel_order(
+    *, order_number: str, actor, reason: str, is_admin: bool = False
+) -> Order:
+    """Cancel an order, restore inventory once, and create a RefundRequest if paid."""
+    if not reason or not reason.strip():
+        raise OrderServiceError("El motivo de cancelación es obligatorio.")
+
+    query = Order.objects.select_for_update().filter(order_number=order_number)
+    if not is_admin:
+        query = query.filter(user=actor)
+    order = query.first()
+    if not order:
+        raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
+
+    cancellable = (
+        {Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING}
+        if is_admin
+        else {Order.Status.PENDING, Order.Status.PAID}
+    )
+    if order.status not in cancellable:
+        raise InvalidOrderTransitionError(
+            f"No se puede cancelar una orden en estado '{order.status}'."
+        )
+
+    previous = order.status
+    _restore_order_stock(order=order, actor=actor, reason=reason.strip())
+
+    approved_payment = (
+        Payment.objects.filter(order=order, status=Payment.Status.APPROVED)
+        .order_by("-paid_at")
+        .first()
+    )
+    if approved_payment or previous in {Order.Status.PAID, Order.Status.PROCESSING}:
+        if not RefundRequest.objects.filter(
+            order=order,
+            status__in=[
+                RefundRequest.Status.REQUESTED,
+                RefundRequest.Status.APPROVED,
+                RefundRequest.Status.COMPLETED,
+            ],
+        ).exists():
+            RefundRequest.objects.create(
+                order=order,
+                payment=approved_payment,
+                requested_by=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+                reason=reason.strip(),
+                amount=order.total_amount,
+                status=RefundRequest.Status.REQUESTED,
+            )
+
+    order.status = Order.Status.CANCELLED
+    order.save(update_fields=["status", "updated_at"])
+
+    OrderStatusHistory.objects.create(
+        order=order,
+        previous_status=previous,
+        new_status=Order.Status.CANCELLED,
+        changed_by=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+        reason=reason.strip(),
+    )
+
+    order = Order.objects.prefetch_related("items", "status_history", "refund_requests").get(
+        pk=order.pk
+    )
+    send_order_notification(
+        order=order, event_type=NotificationLog.EventType.ORDER_CANCELLED
+    )
+    return order
+
+
+@transaction.atomic
+def confirm_order_refund(
+    *, order_number: str, actor, resolution_notes: str = ""
+) -> RefundRequest:
+    """Confirm a pending RefundRequest and mark the cancelled order as REFUNDED."""
+    order = Order.objects.select_for_update().filter(order_number=order_number).first()
+    if not order:
+        raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
+
+    if order.status != Order.Status.CANCELLED:
+        raise InvalidOrderTransitionError(
+            "La orden debe estar cancelada antes de confirmar el reembolso."
+        )
+
+    refund_req = (
+        RefundRequest.objects.select_for_update()
+        .filter(
+            order=order,
+            status__in=[RefundRequest.Status.REQUESTED, RefundRequest.Status.APPROVED],
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    if not refund_req:
+        raise OrderServiceError(
+            "No existe una solicitud de reembolso pendiente para esta orden."
+        )
+
+    refund_req.status = RefundRequest.Status.COMPLETED
+    refund_req.processed_by = actor
+    refund_req.processed_at = timezone.now()
+    refund_req.resolution_notes = resolution_notes
+    refund_req.save(
+        update_fields=[
+            "status",
+            "processed_by",
+            "processed_at",
+            "resolution_notes",
+            "updated_at",
+        ]
+    )
+
+    previous = order.status
+    order.status = Order.Status.REFUNDED
+    order.save(update_fields=["status", "updated_at"])
+
+    OrderStatusHistory.objects.create(
+        order=order,
+        previous_status=previous,
+        new_status=Order.Status.REFUNDED,
+        changed_by=actor,
+        reason=resolution_notes or "Reembolso confirmado administrativamente",
+    )
+    return refund_req
+
+
+@transaction.atomic
+def upsert_order_shipment(
+    *,
+    order_number: str,
+    carrier: str,
+    tracking_number: str = "",
+    shipment_status: str = Shipment.Status.DISPATCHED,
+    dispatched_at=None,
+    notes: str = "",
+    actor=None,
+) -> Shipment:
+    order = Order.objects.filter(order_number=order_number).first()
+    if not order:
+        raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
+
+    shipment, created = Shipment.objects.get_or_create(
+        order=order,
+        defaults={
+            "carrier": carrier,
+            "tracking_number": tracking_number,
+            "status": shipment_status,
+            "dispatched_at": dispatched_at or (
+                timezone.now() if shipment_status == Shipment.Status.DISPATCHED else None
+            ),
+            "notes": notes,
+        },
+    )
+    if not created:
+        shipment.carrier = carrier
+        if tracking_number:
+            shipment.tracking_number = tracking_number
+        shipment.status = shipment_status
+        if dispatched_at:
+            shipment.dispatched_at = dispatched_at
+        elif shipment_status == Shipment.Status.DISPATCHED and not shipment.dispatched_at:
+            shipment.dispatched_at = timezone.now()
+        if notes:
+            shipment.notes = notes
+        shipment.save()
+
+    ShipmentEvent.objects.create(
+        shipment=shipment,
+        status=shipment.status,
+        description=(
+            f"Envío actualizado ({shipment.carrier}"
+            f"{f' - Guía {shipment.tracking_number}' if shipment.tracking_number else ''})"
+        ),
+        created_by=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+    )
+    return shipment
+
+
+@transaction.atomic
+def add_shipment_event(
+    *,
+    order_number: str,
+    event_status: str,
+    description: str,
+    location: str = "",
+    actor=None,
+) -> ShipmentEvent:
+    order = Order.objects.filter(order_number=order_number).first()
+    if not order:
+        raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
+    shipment = getattr(order, "shipment", None)
+    if not shipment:
+        raise OrderServiceError("La orden aún no tiene un envío registrado.")
+
+    shipment.status = event_status
+    if event_status == Shipment.Status.DELIVERED and not shipment.delivered_at:
+        shipment.delivered_at = timezone.now()
+    shipment.save(update_fields=["status", "delivered_at", "updated_at"])
+
+    return ShipmentEvent.objects.create(
+        shipment=shipment,
+        status=event_status,
+        description=description,
+        location=location,
+        created_by=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+    )
