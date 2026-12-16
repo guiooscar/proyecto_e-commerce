@@ -6,6 +6,7 @@ from .base import *  # noqa: F401, F403
 
 DEBUG = False
 ALLOW_FAKE_PAYMENT_PROVIDER = False
+CORS_ALLOW_ALL_ORIGINS = False
 
 if not SECRET_KEY or SECRET_KEY == "dev-insecure-secret-key" or len(SECRET_KEY) < 50:  # noqa: F405
     raise ImproperlyConfigured(
