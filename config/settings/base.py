@@ -127,6 +127,15 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("THROTTLE_ANON_RATE", "120/minute"),
+        "user": os.getenv("THROTTLE_USER_RATE", "300/minute"),
+        "auth": os.getenv("THROTTLE_AUTH_RATE", "15/minute"),
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -154,6 +163,9 @@ SPECTACULAR_SETTINGS = {
 # Payments configuration (credentials via environment variables)
 DEFAULT_CURRENCY = os.getenv("DEFAULT_CURRENCY", "COP")
 PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "wompi")
+ALLOW_FAKE_PAYMENT_PROVIDER = (
+    os.getenv("ALLOW_FAKE_PAYMENT_PROVIDER", "False").lower() == "true"
+)
 
 WOMPI_PUBLIC_KEY = os.getenv("WOMPI_PUBLIC_KEY", "")
 WOMPI_PRIVATE_KEY = os.getenv("WOMPI_PRIVATE_KEY", "")
@@ -163,6 +175,29 @@ WOMPI_BASE_URL = os.getenv("WOMPI_BASE_URL", "https://sandbox.wompi.co/v1")
 WOMPI_CHECKOUT_URL = os.getenv("WOMPI_CHECKOUT_URL", "https://checkout.wompi.co/p/")
 
 FAKE_PAYMENT_WEBHOOK_SECRET = os.getenv("FAKE_PAYMENT_WEBHOOK_SECRET", "")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "[%(asctime)s] %(levelname)s %(name)s: %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "loggers": {
+        "apps": {
+            "handlers": ["console"],
+            "level": os.getenv("APP_LOG_LEVEL", "INFO"),
+            "propagate": False,
+        },
+    },
+}
 
 # Email notifications configuration
 EMAIL_BACKEND = os.getenv(

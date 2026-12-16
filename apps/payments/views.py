@@ -1,7 +1,11 @@
+import logging
+
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+logger = logging.getLogger(__name__)
 
 from .models import Payment
 from .serializers import (
@@ -69,10 +73,13 @@ class PaymentWebhookView(APIView):
                 headers=dict(request.headers),
             )
         except InvalidWebhookSignatureError as exc:
+            logger.warning("Webhook rechazado por firma inválida (provider=%s)", provider)
             return Response({"detail": str(exc)}, status=status.HTTP_401_UNAUTHORIZED)
         except PaymentNotFoundError as exc:
+            logger.warning("Webhook referencia desconocida (provider=%s)", provider)
             return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
         except (PaymentMismatchError, PaymentServiceError) as exc:
+            logger.warning("Webhook rechazado por inconsistencia (provider=%s): %s", provider, exc)
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(

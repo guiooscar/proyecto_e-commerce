@@ -79,7 +79,7 @@ def create_order_from_cart(
             "La dirección de envío no existe o no pertenece al usuario."
         )
 
-    cart = Cart.objects.filter(user=user).first()
+    cart = Cart.objects.select_for_update().filter(user=user).first()
     if not cart:
         raise EmptyCartError("El carrito está vacío.")
 

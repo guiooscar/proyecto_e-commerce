@@ -26,6 +26,11 @@ class ProductImageSerializer(serializers.ModelSerializer):
         fields = ("id", "product", "variant", "image_url", "is_primary", "order")
         read_only_fields = ("id",)
 
+    def validate_image_url(self, value):
+        if not value.startswith(("https://", "http://")):
+            raise serializers.ValidationError("La URL de imagen debe usar HTTP o HTTPS.")
+        return value
+
     def validate(self, attrs):
         product = attrs.get("product", getattr(self.instance, "product", None))
         variant = attrs.get("variant", getattr(self.instance, "variant", None))

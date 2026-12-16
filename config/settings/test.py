@@ -14,6 +14,16 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
 
+ALLOW_FAKE_PAYMENT_PROVIDER = True
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,  # noqa: F405
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "1000/minute",
+        "user": "1000/minute",
+        "auth": "1000/minute",
+    },
+}
+
 # Isolated test secrets for payment providers
 WOMPI_PUBLIC_KEY = "pub_test_wompi_key"
 WOMPI_PRIVATE_KEY = "prv_test_wompi_key"
