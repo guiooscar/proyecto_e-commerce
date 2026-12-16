@@ -1,9 +1,13 @@
-from .base import *  # noqa: F401, F403
+from . import base as _base
+
+globals().update(
+    {name: getattr(_base, name) for name in dir(_base) if name.isupper()}
+)
 
 DEBUG = True
 ALLOW_FAKE_PAYMENT_PROVIDER = True
 
-if not CORS_ALLOWED_ORIGINS:  # noqa: F405
+if not _base.CORS_ALLOWED_ORIGINS:
     CORS_ALLOWED_ORIGINS = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

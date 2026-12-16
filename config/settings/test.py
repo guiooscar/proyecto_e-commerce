@@ -1,4 +1,8 @@
-from .base import *  # noqa: F401, F403
+from . import base as _base
+
+globals().update(
+    {name: getattr(_base, name) for name in dir(_base) if name.isupper()}
+)
 
 DEBUG = False
 
@@ -16,7 +20,7 @@ PASSWORD_HASHERS = [
 
 ALLOW_FAKE_PAYMENT_PROVIDER = True
 REST_FRAMEWORK = {
-    **REST_FRAMEWORK,  # noqa: F405
+    **_base.REST_FRAMEWORK,
     "DEFAULT_THROTTLE_RATES": {
         "anon": "1000/minute",
         "user": "1000/minute",

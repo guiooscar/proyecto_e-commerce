@@ -2,16 +2,22 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .base import *  # noqa: F401, F403
+from . import base as _base
+
+globals().update(
+    {name: getattr(_base, name) for name in dir(_base) if name.isupper()}
+)
 
 DEBUG = False
 ALLOW_FAKE_PAYMENT_PROVIDER = False
 CORS_ALLOW_ALL_ORIGINS = False
 
-if not SECRET_KEY or SECRET_KEY == "dev-insecure-secret-key" or len(SECRET_KEY) < 50:  # noqa: F405
+_env_secret = os.getenv("SECRET_KEY", "")
+if not _env_secret or len(_env_secret) < 50:
     raise ImproperlyConfigured(
         "En producción SECRET_KEY debe configurarse por variable de entorno con al menos 50 caracteres."
     )
+SECRET_KEY = _env_secret
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True").lower() == "true"
