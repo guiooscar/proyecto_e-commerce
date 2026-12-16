@@ -4,8 +4,9 @@ Backend monolito modular para tienda de ropa en línea con autenticación JWT, c
 
 ## Requisitos e instalación local
 
-1. Crear entorno virtual e instalar dependencias:
+1. Entrar a la carpeta del backend, crear entorno virtual e instalar dependencias:
    ```powershell
+   cd backend
    python -m venv venv
    .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
@@ -112,6 +113,7 @@ Backend monolito modular para tienda de ropa en línea con autenticación JWT, c
 ## Pruebas automatizadas
 
 ```powershell
+cd backend
 .\venv\Scripts\pytest.exe -v
 .\venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn --file NUL --settings=config.settings.test
 ```
