@@ -14,7 +14,7 @@ from apps.payments.models import Payment
 from apps.users.models import User
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_order_notifications_send_html_text_and_prevent_duplicates():
     user = User.objects.create_user(email="notify@example.com", password="Password123!")
     addr = ShippingAddress.objects.create(
@@ -58,7 +58,7 @@ def test_order_notifications_send_html_text_and_prevent_duplicates():
     assert NotificationLog.objects.filter(order=order, status=NotificationLog.Status.SENT).count() == 5
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_email_failure_does_not_block_checkout_and_logs_error():
     user = User.objects.create_user(email="failmail@example.com", password="Password123!")
     addr = ShippingAddress.objects.create(

@@ -2,6 +2,7 @@ import logging
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
+from django.db import IntegrityError, transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -37,12 +38,20 @@ EVENT_MESSAGES = {
 }
 
 
-def send_order_notification(*, order, event_type: str) -> NotificationLog:
+def send_order_notification(*, order, event_type: str) -> NotificationLog | None:
     """
     Envía un correo HTML + texto para un evento del ciclo de vida del pedido sin duplicar
-    notificaciones enviadas previamente y sin fallar al invocador ante errores SMTP.
+    notificaciones enviadas previamente y sin fallar al invocador ante errores SMTP,
+    de plantilla o de persistencia del log.
     """
-    existing = NotificationLog.objects.filter(order=order, event_type=event_type).first()
+    try:
+        existing = NotificationLog.objects.filter(order=order, event_type=event_type).first()
+    except Exception:  # pragma: no cover - captura defensiva de errores
+        logger.exception(
+            "Error consultando NotificationLog %s para %s", event_type, order.order_number
+        )
+        return None
+
     if existing and existing.status == NotificationLog.Status.SENT:
         return existing
 
@@ -60,8 +69,6 @@ def send_order_notification(*, order, event_type: str) -> NotificationLog:
         "headline": headline,
         "event_type": event_type,
     }
-    text_body = render_to_string("notifications/order_notification.txt", context)
-    html_body = render_to_string("notifications/order_notification.html", context)
 
     log_entry = existing or NotificationLog(
         order=order,
@@ -72,6 +79,8 @@ def send_order_notification(*, order, event_type: str) -> NotificationLog:
     )
 
     try:
+        text_body = render_to_string("notifications/order_notification.txt", context)
+        html_body = render_to_string("notifications/order_notification.html", context)
         msg = EmailMultiAlternatives(
             subject=subject,
             body=text_body,
@@ -88,5 +97,45 @@ def send_order_notification(*, order, event_type: str) -> NotificationLog:
         log_entry.status = NotificationLog.Status.FAILED
         log_entry.error_message = str(exc)
 
-    log_entry.save()
+    try:
+        log_entry.save()
+    except IntegrityError:
+        return NotificationLog.objects.filter(order=order, event_type=event_type).first()
+    except Exception:  # pragma: no cover - captura defensiva de errores
+        logger.exception(
+            "Error persistiendo NotificationLog %s para %s", event_type, order.order_number
+        )
+        return None
+
     return log_entry
+
+
+def schedule_order_notification(*, order_id, event_type: str) -> None:
+    """Programa el envío de la notificación para ejecutarse únicamente tras el COMMIT."""
+
+    def _dispatch() -> None:
+        from apps.orders.models import Order
+
+        try:
+            order = (
+                Order.objects.select_related("user", "shipment")
+                .prefetch_related("items")
+                .filter(pk=order_id)
+                .first()
+            )
+            if not order:
+                logger.warning(
+                    "Notificación omitida: orden %s no encontrada tras COMMIT (event=%s)",
+                    order_id,
+                    event_type,
+                )
+                return
+            send_order_notification(order=order, event_type=event_type)
+        except Exception:  # pragma: no cover - captura defensiva de errores
+            logger.exception(
+                "Error despachando notificación post-commit %s para orden %s",
+                event_type,
+                order_id,
+            )
+
+    transaction.on_commit(_dispatch)

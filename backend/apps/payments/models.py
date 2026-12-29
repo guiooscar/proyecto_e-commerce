@@ -15,6 +15,11 @@ class Payment(models.Model):
         VOIDED = "VOIDED", "Anulado"
         ERROR = "ERROR", "Error"
 
+    class VoidReason(models.TextChoices):
+        LOCAL_SUPERSEDED = "LOCAL_SUPERSEDED", "Reemplazado localmente"
+        ORDER_CANCELLED = "ORDER_CANCELLED", "Orden cancelada"
+        GATEWAY = "GATEWAY", "Anulado por pasarela"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     order = models.ForeignKey(
         "orders.Order",
@@ -34,6 +39,17 @@ class Payment(models.Model):
     status = models.CharField(
         "estado", max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True
     )
+    void_reason = models.CharField(
+        "motivo de anulación",
+        max_length=32,
+        choices=VoidReason.choices,
+        blank=True,
+        default="",
+    )
+    needs_reconciliation = models.BooleanField(
+        "requiere conciliación", default=False, db_index=True
+    )
+    reconciliation_notes = models.TextField("notas de conciliación", blank=True)
     checkout_url = models.URLField("URL de pago", max_length=500, blank=True)
     raw_request = models.JSONField("solicitud", default=dict, blank=True)
     raw_response = models.JSONField("respuesta", default=dict, blank=True)

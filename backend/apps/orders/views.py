@@ -190,6 +190,7 @@ class AdminOrderViewSet(viewsets.ReadOnlyModelViewSet):
                 order_number=order_number,
                 actor=request.user,
                 resolution_notes=serializer.validated_data.get("resolution_notes", ""),
+                refund_request_id=serializer.validated_data.get("refund_request_id"),
             )
         except OrderNotFoundError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)

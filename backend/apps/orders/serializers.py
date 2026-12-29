@@ -103,10 +103,16 @@ class ShipmentSerializer(serializers.ModelSerializer):
 
 
 class RefundRequestSerializer(serializers.ModelSerializer):
+    payment_reference = serializers.CharField(
+        source="payment.reference", read_only=True, allow_null=True
+    )
+
     class Meta:
         model = RefundRequest
         fields = (
             "id",
+            "payment",
+            "payment_reference",
             "reason",
             "amount",
             "status",
@@ -182,6 +188,7 @@ class ShipmentEventInputSerializer(serializers.Serializer):
 
 
 class RefundConfirmInputSerializer(serializers.Serializer):
+    refund_request_id = serializers.UUIDField(required=False, allow_null=True)
     resolution_notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 

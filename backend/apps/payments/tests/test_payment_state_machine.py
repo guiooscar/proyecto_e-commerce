@@ -444,7 +444,7 @@ def test_initiate_payment_reuses_pending_switches_provider_retries_after_decline
     assert p5.status_code == status.HTTP_400_BAD_REQUEST
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_duplicate_charge_on_superseded_payment_creates_refund_without_altering_paid_order():
     call_command("setup_groups")
     user = User.objects.create_user(email="dupcharge@example.com", password="Password123!")
@@ -533,7 +533,7 @@ def test_duplicate_charge_on_superseded_payment_creates_refund_without_altering_
     assert order.status == Order.Status.PAID
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_duplicate_approved_webhooks_are_idempotent_across_event_ids():
     user = User.objects.create_user(email="idem_ok@example.com", password="Password123!")
     order = _create_pending_order(user, "60000.00")

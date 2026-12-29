@@ -115,7 +115,9 @@ def initiate_order_payment(
         ]
         if other_pending_ids:
             Payment.objects.filter(id__in=other_pending_ids).update(
-                status=Payment.Status.VOIDED, updated_at=timezone.now()
+                status=Payment.Status.VOIDED,
+                void_reason=Payment.VoidReason.LOCAL_SUPERSEDED,
+                updated_at=timezone.now(),
             )
         previous_redirect = (reusable_payment.raw_request or {}).get("redirect_url", "")
         if redirect_url != previous_redirect:
@@ -135,7 +137,9 @@ def initiate_order_payment(
 
     if pending_payments:
         Payment.objects.filter(id__in=[p.id for p in pending_payments]).update(
-            status=Payment.Status.VOIDED, updated_at=timezone.now()
+            status=Payment.Status.VOIDED,
+            void_reason=Payment.VoidReason.LOCAL_SUPERSEDED,
+            updated_at=timezone.now(),
         )
 
     reference = f"{order.order_number}-{uuid.uuid4().hex[:8].upper()}"
@@ -158,8 +162,20 @@ def initiate_order_payment(
     return payment
 
 
+def _flag_reconciliation(*, payment: Payment, note: str) -> None:
+    timestamp = timezone.now().isoformat()
+    entry = f"[{timestamp}] {note.strip()}"
+    payment.needs_reconciliation = True
+    payment.reconciliation_notes = (
+        f"{payment.reconciliation_notes}\n{entry}".strip()
+        if payment.reconciliation_notes
+        else entry
+    )
+    payment.save(update_fields=["needs_reconciliation", "reconciliation_notes", "updated_at"])
+
+
 def _save_payment_webhook_update(
-    *, payment: Payment, event, approved: bool = False
+    *, payment: Payment, event, approved: bool = False, void_reason: str | None = None
 ) -> None:
     payment.status = event.status
     if event.external_id:
@@ -167,6 +183,9 @@ def _save_payment_webhook_update(
     payment.raw_response = event.raw_payload
 
     update_fields = ["status", "external_id", "raw_response", "updated_at"]
+    if void_reason is not None:
+        payment.void_reason = void_reason
+        update_fields.append("void_reason")
     if approved and not payment.paid_at:
         payment.paid_at = timezone.now()
         update_fields.append("paid_at")
@@ -259,10 +278,44 @@ def process_payment_webhook(
         Payment.Status.PENDING,
         Payment.Status.VOIDED,
     }:
+        # A2: solo se acepta captura APPROVED sobre VOIDED si fue una anulación local
+        # (reemplazo o cancelación ya aplicada). Si fue anulado por la pasarela (o motivo
+        # desconocido), no se promueve automáticamente y se marca para conciliación.
+        if payment.status == Payment.Status.VOIDED and (
+            payment.void_reason
+            not in {
+                Payment.VoidReason.LOCAL_SUPERSEDED,
+                Payment.VoidReason.ORDER_CANCELLED,
+            }
+            or (
+                payment.void_reason == Payment.VoidReason.ORDER_CANCELLED
+                and order.status == Order.Status.PENDING
+            )
+        ):
+            _flag_reconciliation(
+                payment=payment,
+                note=(
+                    f"Webhook APPROVED recibido sobre pago VOIDED "
+                    f"(void_reason={payment.void_reason or 'UNKNOWN'}, event_id={event.event_id}). "
+                    f"Requiere conciliación manual con la pasarela."
+                ),
+            )
+            logger.warning(
+                "Webhook APPROVED bloqueado sobre pago VOIDED; marcado para conciliación "
+                "(reference=%s, void_reason=%s, event_id=%s)",
+                payment.reference,
+                payment.void_reason,
+                event.event_id,
+            )
+            webhook_event.payment = payment
+            webhook_event.save(update_fields=["payment"])
+            return payment, False
+
         other_approved = (
             Payment.objects.select_for_update()
             .filter(order=order, status=Payment.Status.APPROVED)
             .exclude(pk=payment.pk)
+            .order_by("paid_at", "created_at")
             .first()
         )
         _save_payment_webhook_update(payment=payment, event=event, approved=True)
@@ -271,12 +324,54 @@ def process_payment_webhook(
             Payment.objects.filter(
                 order=order, status=Payment.Status.PENDING
             ).exclude(pk=payment.pk).update(
-                status=Payment.Status.VOIDED, updated_at=timezone.now()
+                status=Payment.Status.VOIDED,
+                void_reason=Payment.VoidReason.LOCAL_SUPERSEDED,
+                updated_at=timezone.now(),
             )
             confirm_order_payment(
                 order=order,
                 payment=payment,
                 reason=f"Pago confirmado vía {provider.name} ({payment.reference})",
+            )
+        elif order.status == Order.Status.PENDING and other_approved is not None:
+            Payment.objects.filter(
+                order=order, status=Payment.Status.PENDING
+            ).exclude(pk=payment.pk).update(
+                status=Payment.Status.VOIDED,
+                void_reason=Payment.VoidReason.LOCAL_SUPERSEDED,
+                updated_at=timezone.now(),
+            )
+            if other_approved.amount == order.total_amount:
+                order = confirm_order_payment(
+                    order=order,
+                    payment=other_approved,
+                    reason=(
+                        f"Pago principal conciliado ({other_approved.reference}) "
+                        f"ante cobro duplicado ({payment.reference})"
+                    ),
+                )
+            else:
+                _flag_reconciliation(
+                    payment=payment,
+                    note=(
+                        f"Orden PENDING con pago previo {other_approved.reference} "
+                        f"(monto={other_approved.amount}) distinto al total ({order.total_amount})."
+                    ),
+                )
+            logger.warning(
+                "Cobro duplicado detectado en orden PENDING con pago previo APPROVED "
+                "(order=%s, primary=%s, duplicate=%s)",
+                order.order_number,
+                other_approved.reference,
+                payment.reference,
+            )
+            register_unplanned_payment_refund(
+                order=order,
+                payment=payment,
+                reason=(
+                    f"Cobro duplicado vía {provider.name} ({payment.reference}) sobre orden "
+                    f"con pago principal ({other_approved.reference})."
+                ),
             )
         elif order.status in {Order.Status.CANCELLED, Order.Status.REFUNDED}:
             logger.warning(
@@ -330,7 +425,12 @@ def process_payment_webhook(
         webhook_event.save(update_fields=["payment"])
         return payment, False
 
-    _save_payment_webhook_update(payment=payment, event=event, approved=False)
+    void_reason = (
+        Payment.VoidReason.GATEWAY if event.status == Payment.Status.VOIDED else None
+    )
+    _save_payment_webhook_update(
+        payment=payment, event=event, approved=False, void_reason=void_reason
+    )
     webhook_event.payment = payment
     webhook_event.save(update_fields=["payment"])
     return payment, True
