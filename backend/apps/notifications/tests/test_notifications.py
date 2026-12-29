@@ -10,6 +10,7 @@ from apps.notifications.models import NotificationLog
 from apps.notifications.services import send_order_notification
 from apps.orders.models import Order, ShippingAddress
 from apps.orders.services import create_order_from_cart, transition_order_status
+from apps.payments.models import Payment
 from apps.users.models import User
 
 
@@ -41,6 +42,14 @@ def test_order_notifications_send_html_text_and_prevent_duplicates():
     assert len(mail.outbox) == 1
 
     # Transicionar por el ciclo de vida dispara notificaciones distintas
+    Payment.objects.create(
+        order=order,
+        provider=Payment.Provider.FAKE,
+        reference=f"PAY-{order.order_number}",
+        amount=order.total_amount,
+        currency="COP",
+        status=Payment.Status.APPROVED,
+    )
     transition_order_status(order_number=order.order_number, new_status=Order.Status.PAID)
     transition_order_status(order_number=order.order_number, new_status=Order.Status.PROCESSING)
     transition_order_status(order_number=order.order_number, new_status=Order.Status.SHIPPED)

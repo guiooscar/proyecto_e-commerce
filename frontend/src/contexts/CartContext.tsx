@@ -1,3 +1,5 @@
+// administra el estado del carrito de compras, incluyendo la gestión de los elementos del carrito, la apertura y cierre del cajón del carrito, 
+// y la sincronización con el backend.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,

@@ -1,3 +1,4 @@
+// organiza las rutas de la aplicación, incluyendo las rutas públicas y las rutas protegidas para usuarios autenticados y administradores.
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AdminRoute } from "../components/auth/AdminRoute";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
@@ -19,6 +20,7 @@ import { LoginPage } from "../pages/Login/LoginPage";
 import { ProductDetailPage } from "../pages/ProductDetail/ProductDetailPage";
 import { RegisterPage } from "../pages/Register/RegisterPage";
 
+// rutas de la aplicación, incluyendo rutas públicas y protegidas para usuarios autenticados y administradores.
 export function AppRouter() {
   return (
     <Routes>

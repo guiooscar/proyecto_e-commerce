@@ -55,6 +55,19 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     Order.Status.REFUNDED: set(),
 }
 
+# Transiciones permitidas desde el flujo administrativo manual.
+# PENDING -> PAID exige confirmación de pago aprobada válida y
+# CANCELLED -> REFUNDED exige confirm_order_refund() sobre un RefundRequest pendiente.
+MANUAL_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    Order.Status.PENDING: {Order.Status.CANCELLED},
+    Order.Status.PAID: {Order.Status.PROCESSING, Order.Status.CANCELLED},
+    Order.Status.PROCESSING: {Order.Status.SHIPPED, Order.Status.CANCELLED},
+    Order.Status.SHIPPED: {Order.Status.DELIVERED},
+    Order.Status.DELIVERED: set(),
+    Order.Status.CANCELLED: set(),
+    Order.Status.REFUNDED: set(),
+}
+
 STATUS_NOTIFICATION_MAP: dict[str, str] = {
     Order.Status.PAID: NotificationLog.EventType.PAYMENT_CONFIRMED,
     Order.Status.PROCESSING: NotificationLog.EventType.ORDER_PROCESSING,
@@ -203,6 +216,88 @@ def _restore_order_stock(*, order: Order, actor, reason: str) -> None:
 
 
 @transaction.atomic
+def confirm_order_payment(
+    *, order: Order, payment: Payment, reason: str = ""
+) -> Order:
+    """Confirma el pago de una orden PENDING usando un Payment APPROVED del monto exacto."""
+    if payment.order_id != order.id:
+        raise InvalidOrderTransitionError("El pago no corresponde a la orden indicada.")
+    if payment.status != Payment.Status.APPROVED:
+        raise InvalidOrderTransitionError(
+            f"No se puede confirmar la orden con un pago en estado '{payment.status}'."
+        )
+    if payment.amount != order.total_amount:
+        raise InvalidOrderTransitionError(
+            "El monto del pago aprobado no coincide con el total de la orden."
+        )
+
+    locked_order = Order.objects.select_for_update().get(pk=order.pk)
+    if locked_order.status != Order.Status.PENDING:
+        raise InvalidOrderTransitionError(
+            f"No se puede confirmar el pago para una orden en estado '{locked_order.status}'."
+        )
+
+    locked_order.status = Order.Status.PAID
+    locked_order.save(update_fields=["status", "updated_at"])
+
+    OrderStatusHistory.objects.create(
+        order=locked_order,
+        previous_status=Order.Status.PENDING,
+        new_status=Order.Status.PAID,
+        reason=reason or f"Pago confirmado ({payment.reference})",
+    )
+
+    locked_order = Order.objects.prefetch_related(
+        "items", "status_history", "refund_requests"
+    ).get(pk=locked_order.pk)
+    send_order_notification(
+        order=locked_order,
+        event_type=NotificationLog.EventType.PAYMENT_CONFIRMED,
+    )
+    return locked_order
+
+
+@transaction.atomic
+def register_unplanned_payment_refund(
+    *, order: Order, payment: Payment, reason: str
+) -> tuple[RefundRequest, bool]:
+    """Crea de forma idempotente un RefundRequest por pago tardío o cobro duplicado."""
+    if payment.order_id != order.id:
+        raise InvalidOrderTransitionError("El pago no corresponde a la orden indicada.")
+    if payment.status != Payment.Status.APPROVED:
+        raise InvalidOrderTransitionError(
+            f"Solo un pago aprobado puede generar un reembolso automático (estado: {payment.status})."
+        )
+
+    existing = (
+        RefundRequest.objects.select_for_update()
+        .filter(
+            order=order,
+            payment=payment,
+            status__in=[
+                RefundRequest.Status.REQUESTED,
+                RefundRequest.Status.APPROVED,
+                RefundRequest.Status.COMPLETED,
+            ],
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    if existing:
+        return existing, False
+
+    refund_req = RefundRequest.objects.create(
+        order=order,
+        payment=payment,
+        requested_by=None,
+        reason=reason.strip(),
+        amount=payment.amount,
+        status=RefundRequest.Status.REQUESTED,
+    )
+    return refund_req, True
+
+
+@transaction.atomic
 def transition_order_status(
     *, order_number: str, new_status: str, actor=None, reason: str = ""
 ) -> Order:
@@ -219,11 +314,31 @@ def transition_order_status(
             is_admin=True,
         )
 
-    allowed = ALLOWED_TRANSITIONS.get(order.status, set())
-    if new_status not in allowed:
+    if new_status == Order.Status.REFUNDED:
         raise InvalidOrderTransitionError(
-            f"Transición no permitida de '{order.status}' a '{new_status}'."
+            "La transición a 'REFUNDED' solo puede realizarse confirmando una solicitud de reembolso válida."
         )
+
+    if new_status == Order.Status.PAID:
+        if order.status != Order.Status.PENDING:
+            raise InvalidOrderTransitionError(
+                f"Transición no permitida de '{order.status}' a '{new_status}'."
+            )
+        has_valid_payment = Payment.objects.filter(
+            order=order,
+            status=Payment.Status.APPROVED,
+            amount=order.total_amount,
+        ).exists()
+        if not has_valid_payment:
+            raise InvalidOrderTransitionError(
+                "No se puede marcar la orden como 'PAID' manualmente sin una confirmación de pago aprobada válida."
+            )
+    else:
+        allowed = MANUAL_ALLOWED_TRANSITIONS.get(order.status, set())
+        if new_status not in allowed:
+            raise InvalidOrderTransitionError(
+                f"Transición no permitida de '{order.status}' a '{new_status}'."
+            )
 
     previous = order.status
     order.status = new_status
@@ -274,11 +389,21 @@ def cancel_order(
     previous = order.status
     _restore_order_stock(order=order, actor=actor, reason=reason.strip())
 
-    approved_payment = (
-        Payment.objects.filter(order=order, status=Payment.Status.APPROVED)
-        .order_by("-paid_at")
-        .first()
+    # Bloqueo en orden canónico Order -> Payment para evitar carreras con webhooks concurrentes.
+    order_payments = list(
+        Payment.objects.select_for_update()
+        .filter(order=order)
+        .order_by("-paid_at", "-created_at")
     )
+    approved_payment = next(
+        (p for p in order_payments if p.status == Payment.Status.APPROVED),
+        None,
+    )
+    if not approved_payment and previous == Order.Status.PENDING:
+        Payment.objects.filter(
+            order=order, status=Payment.Status.PENDING
+        ).update(status=Payment.Status.VOIDED, updated_at=timezone.now())
+
     if approved_payment or previous in {Order.Status.PAID, Order.Status.PROCESSING}:
         if not RefundRequest.objects.filter(
             order=order,
@@ -326,9 +451,9 @@ def confirm_order_refund(
     if not order:
         raise OrderNotFoundError(f"Orden '{order_number}' no encontrada.")
 
-    if order.status != Order.Status.CANCELLED:
+    if order.status == Order.Status.PENDING:
         raise InvalidOrderTransitionError(
-            "La orden debe estar cancelada antes de confirmar el reembolso."
+            "No se puede confirmar un reembolso sobre una orden pendiente de pago."
         )
 
     refund_req = (
@@ -359,17 +484,18 @@ def confirm_order_refund(
         ]
     )
 
-    previous = order.status
-    order.status = Order.Status.REFUNDED
-    order.save(update_fields=["status", "updated_at"])
+    if order.status == Order.Status.CANCELLED:
+        previous = order.status
+        order.status = Order.Status.REFUNDED
+        order.save(update_fields=["status", "updated_at"])
 
-    OrderStatusHistory.objects.create(
-        order=order,
-        previous_status=previous,
-        new_status=Order.Status.REFUNDED,
-        changed_by=actor,
-        reason=resolution_notes or "Reembolso confirmado administrativamente",
-    )
+        OrderStatusHistory.objects.create(
+            order=order,
+            previous_status=previous,
+            new_status=Order.Status.REFUNDED,
+            changed_by=actor,
+            reason=resolution_notes or "Reembolso confirmado administrativamente",
+        )
     return refund_req
 
 
